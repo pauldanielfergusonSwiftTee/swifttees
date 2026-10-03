@@ -55,4 +55,36 @@ final class SwiftTeesLiveActivityManager {
             print("LIVE ACTIVITY ERROR: \(error.localizedDescription)")
         }
     }
+    
+    @available(iOS 16.2, *)
+    func updateTestActivity() async {
+
+        guard let activity =
+            Activity<SwiftTeesLiveActivityAttributes>.activities.first
+        else {
+            print("LIVE ACTIVITY UPDATE: No active activity found")
+            return
+        }
+
+        let updatedState = SwiftTeesLiveActivityAttributes.ContentState(
+            leaderName: "Ian",
+            leaderPoints: 35,
+            secondName: "Paul",
+            secondPoints: 34,
+            thirdName: "Carl",
+            thirdPoints: 32,
+            progress: "Through 12",
+            status: "LIVE"
+        )
+
+        let updatedContent = ActivityContent(
+            state: updatedState,
+            staleDate: nil
+        )
+
+        await activity.update(updatedContent)
+
+        print("LIVE ACTIVITY UPDATED: \(activity.id)")
+    }
+    
 }

@@ -23,7 +23,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
     func sceneDidBecomeActive(_ scene: UIScene) {
         if #available(iOS 16.2, *) {
+
             SwiftTeesLiveActivityManager.shared.startTestActivity()
+
+            Task {
+                try? await Task.sleep(for: .seconds(10))
+                await SwiftTeesLiveActivityManager.shared.updateTestActivity()
+            }
         }
     }
     
