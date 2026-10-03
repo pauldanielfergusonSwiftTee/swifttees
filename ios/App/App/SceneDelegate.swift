@@ -8,7 +8,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
         
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = CAPBridgeViewController()
+
+        let bridgeViewController = CAPBridgeViewController()
+        bridgeViewController.bridge?.registerPluginInstance(
+            SwiftTeesLiveActivityPlugin()
+        )
+
+        window?.rootViewController = bridgeViewController
         window?.makeKeyAndVisible()
         
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
@@ -21,16 +27,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
     }
-    func sceneDidBecomeActive(_ scene: UIScene) {
-        if #available(iOS 16.2, *) {
-
-            SwiftTeesLiveActivityManager.shared.startTestActivity()
-
-            Task {
-                try? await Task.sleep(for: .seconds(10))
-                await SwiftTeesLiveActivityManager.shared.updateTestActivity()
-            }
-        }
-    }
+    
     
 }

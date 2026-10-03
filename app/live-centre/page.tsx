@@ -19,6 +19,7 @@ import {
   buildScrambleEvent,
 } from "@/lib/commentary/eventBuilders";
 import { buildCommentary } from "@/lib/commentary/commentaryEngine";
+import { startLiveActivity } from "@/lib/liveActivity";
 import type {
   CommentaryTier,
   CommentaryEventType,
@@ -1150,6 +1151,28 @@ EVENT_SLUG = tournament?.slug ?? "";
 const [copiedMomentKeys, setCopiedMomentKeys] = useState<string[]>([]);
 const [lastUpdatedAt, setLastUpdatedAt] = useState("");
 const [currentRound, setCurrentRound] = useState<any>(null);
+
+async function testLiveActivity() {
+  try {
+    await startLiveActivity({
+      tournamentName: "Swift Tees Test",
+      roundName: "Live Activity Test",
+      leaderName: "Paul",
+      leaderPoints: 36,
+      secondName: "Ian",
+      secondPoints: 34,
+      thirdName: "Carl",
+      thirdPoints: 32,
+      progress: "Through 14",
+      status: "LIVE",
+    });
+
+    console.log("LIVE ACTIVITY WEB TEST SENT");
+  } catch (error) {
+    console.error("LIVE ACTIVITY WEB TEST FAILED:", error);
+  }
+}
+
   async function copyText(text: string, key: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -1657,6 +1680,15 @@ useEffect(() => {
 
   return (
     <PageContainer className="!bg-[#f5f4ee] text-slate-900">
+
+      <button
+        type="button"
+        onClick={testLiveActivity}
+        className="mx-auto mb-3 block rounded-xl bg-green-900 px-4 py-2 text-sm font-bold text-white"
+      >
+        Test Live Activity
+      </button>
+
       <div className="mx-auto max-w-3xl">
         <header className="px-2 pb-2 text-center">
           <div className="mb-1 flex items-center justify-center gap-1.5">

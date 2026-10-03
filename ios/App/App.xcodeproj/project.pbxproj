@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1E6C525A30718DF00090F50E /* SwiftTeesLiveActivityPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E6C525930718DE70090F50E /* SwiftTeesLiveActivityPlugin.swift */; };
 		1E885CD0307059E700416BF5 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1E885CCF307059E700416BF5 /* WidgetKit.framework */; };
 		1E885CD2307059E700416BF5 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1E885CD1307059E700416BF5 /* SwiftUI.framework */; };
 		1E885CDF307059EA00416BF5 /* SwiftTeesLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1E885CCD307059E700416BF5 /* SwiftTeesLiveActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -47,6 +48,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		1E6C525930718DE70090F50E /* SwiftTeesLiveActivityPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftTeesLiveActivityPlugin.swift; sourceTree = "<group>"; };
 		1E885CCD307059E700416BF5 /* SwiftTeesLiveActivityExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SwiftTeesLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1E885CCF307059E700416BF5 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		1E885CD1307059E700416BF5 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
@@ -139,6 +141,7 @@
 		504EC3061FED79650016851F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				1E6C525930718DE70090F50E /* SwiftTeesLiveActivityPlugin.swift */,
 				1EC0329730713B96009B609D /* SwiftTeesLiveActivityManager.swift */,
 				1EB7B726305EBD3E005A65F5 /* App.entitlements */,
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
@@ -277,6 +280,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1E6C525A30718DF00090F50E /* SwiftTeesLiveActivityPlugin.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				1EC0329830713BA4009B609D /* SwiftTeesLiveActivityManager.swift in Sources */,

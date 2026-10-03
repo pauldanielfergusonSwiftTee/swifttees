@@ -1,10 +1,3 @@
-//
-//  SwiftTeesLiveActivityManager.swift
-//  App
-//
-//  Created by Paul Ferguson on 03/10/2026.
-//
-
 import Foundation
 import ActivityKit
 
@@ -13,28 +6,48 @@ final class SwiftTeesLiveActivityManager {
     static let shared = SwiftTeesLiveActivityManager()
 
     private init() {}
+
+    // MARK: - Start
+
     @available(iOS 16.2, *)
-    func startTestActivity() {
+    func startActivity(
+        tournamentName: String,
+        roundName: String,
+        leaderName: String,
+        leaderPoints: Int,
+        secondName: String,
+        secondPoints: Int,
+        thirdName: String,
+        thirdPoints: Int,
+        progress: String,
+        status: String
+    ) throws {
 
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
             print("LIVE ACTIVITY: Live Activities are disabled")
             return
         }
 
+        // Don't create a duplicate if one already exists.
+        if !Activity<SwiftTeesLiveActivityAttributes>.activities.isEmpty {
+            print("LIVE ACTIVITY START: Activity already exists")
+            return
+        }
+
         let attributes = SwiftTeesLiveActivityAttributes(
-            tournamentName: "Worsley Park",
-            roundName: "Day 2 · Individual"
+            tournamentName: tournamentName,
+            roundName: roundName
         )
 
         let state = SwiftTeesLiveActivityAttributes.ContentState(
-            leaderName: "Paul",
-            leaderPoints: 32,
-            secondName: "Ian",
-            secondPoints: 30,
-            thirdName: "Carl",
-            thirdPoints: 29,
-            progress: "Through 9",
-            status: "LIVE"
+            leaderName: leaderName,
+            leaderPoints: leaderPoints,
+            secondName: secondName,
+            secondPoints: secondPoints,
+            thirdName: thirdName,
+            thirdPoints: thirdPoints,
+            progress: progress,
+            status: status
         )
 
         let content = ActivityContent(
@@ -42,22 +55,28 @@ final class SwiftTeesLiveActivityManager {
             staleDate: nil
         )
 
-        do {
-            let activity = try Activity.request(
-                attributes: attributes,
-                content: content,
-                pushType: nil
-            )
+        let activity = try Activity.request(
+            attributes: attributes,
+            content: content,
+            pushType: nil
+        )
 
-            print("LIVE ACTIVITY STARTED: \(activity.id)")
-
-        } catch {
-            print("LIVE ACTIVITY ERROR: \(error.localizedDescription)")
-        }
+        print("LIVE ACTIVITY STARTED: \(activity.id)")
     }
-    
+
+    // MARK: - Update
+
     @available(iOS 16.2, *)
-    func updateTestActivity() async {
+    func updateActivity(
+        leaderName: String,
+        leaderPoints: Int,
+        secondName: String,
+        secondPoints: Int,
+        thirdName: String,
+        thirdPoints: Int,
+        progress: String,
+        status: String
+    ) async {
 
         guard let activity =
             Activity<SwiftTeesLiveActivityAttributes>.activities.first
@@ -66,25 +85,68 @@ final class SwiftTeesLiveActivityManager {
             return
         }
 
-        let updatedState = SwiftTeesLiveActivityAttributes.ContentState(
-            leaderName: "Ian",
-            leaderPoints: 35,
-            secondName: "Paul",
-            secondPoints: 34,
-            thirdName: "Carl",
-            thirdPoints: 32,
-            progress: "Through 12",
-            status: "LIVE"
+        let state = SwiftTeesLiveActivityAttributes.ContentState(
+            leaderName: leaderName,
+            leaderPoints: leaderPoints,
+            secondName: secondName,
+            secondPoints: secondPoints,
+            thirdName: thirdName,
+            thirdPoints: thirdPoints,
+            progress: progress,
+            status: status
         )
 
-        let updatedContent = ActivityContent(
-            state: updatedState,
+        let content = ActivityContent(
+            state: state,
             staleDate: nil
         )
 
-        await activity.update(updatedContent)
+        await activity.update(content)
 
         print("LIVE ACTIVITY UPDATED: \(activity.id)")
     }
-    
+
+    // MARK: - End
+
+    @available(iOS 16.2, *)
+    func endActivity(
+        leaderName: String,
+        leaderPoints: Int,
+        secondName: String,
+        secondPoints: Int,
+        thirdName: String,
+        thirdPoints: Int,
+        progress: String
+    ) async {
+
+        guard let activity =
+            Activity<SwiftTeesLiveActivityAttributes>.activities.first
+        else {
+            print("LIVE ACTIVITY END: No active activity found")
+            return
+        }
+
+        let finalState = SwiftTeesLiveActivityAttributes.ContentState(
+            leaderName: leaderName,
+            leaderPoints: leaderPoints,
+            secondName: secondName,
+            secondPoints: secondPoints,
+            thirdName: thirdName,
+            thirdPoints: thirdPoints,
+            progress: progress,
+            status: "FINAL"
+        )
+
+        let finalContent = ActivityContent(
+            state: finalState,
+            staleDate: nil
+        )
+
+        await activity.end(
+            finalContent,
+            dismissalPolicy: .default
+        )
+
+        print("LIVE ACTIVITY ENDED: \(activity.id)")
+    }
 }
