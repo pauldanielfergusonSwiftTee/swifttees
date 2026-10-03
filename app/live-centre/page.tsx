@@ -19,7 +19,7 @@ import {
   buildScrambleEvent,
 } from "@/lib/commentary/eventBuilders";
 import { buildCommentary } from "@/lib/commentary/commentaryEngine";
-import { startLiveActivity } from "@/lib/liveActivity";
+import { startLiveActivity, updateLiveActivity } from "@/lib/liveActivity";
 import type {
   CommentaryTier,
   CommentaryEventType,
@@ -1583,6 +1583,47 @@ const visibleMoments = hasScoringActivity
         moment.moment_type !== "push_notification"
     )
   : [];
+
+// Sync the finished leaderboard to the iOS Live Activity.
+// This consumes finalRows only — it does not alter scoring calculations.
+if (hasScoringActivity && finalRows.length > 0) {
+  const first = finalRows[0];
+  const second = finalRows[1];
+  const third = finalRows[2];
+
+  const roundNumber = currentRoundInfo.roundNumber;
+  const roundName = roundNumber
+    ? `Round ${roundNumber}`
+    : "Live Round";
+
+  const through = Math.max(
+    ...finalRows.map((row) => Number(row.through ?? 0))
+  );
+
+  const liveActivityData = {
+    tournamentName: tournament.name ?? "Swift Tees",
+    roundName,
+
+    leaderName: first?.name ?? "",
+    leaderPoints: Number(first?.points ?? 0),
+
+    secondName: second?.name ?? "",
+    secondPoints: Number(second?.points ?? 0),
+
+    thirdName: third?.name ?? "",
+    thirdPoints: Number(third?.points ?? 0),
+
+    progress: through > 0 ? `Through ${through}` : "Starting",
+    status: "LIVE",
+  };
+
+  try {
+    await startLiveActivity(liveActivityData);
+    await updateLiveActivity(liveActivityData);
+  } catch (error) {
+    console.error("LIVE ACTIVITY SYNC FAILED:", error);
+  }
+}
 
 setLeaderboard(finalRows);
 setTeamStandings(sortedTeams);
