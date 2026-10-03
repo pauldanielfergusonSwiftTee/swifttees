@@ -1593,7 +1593,7 @@ if (hasScoringActivity && finalRows.length > 0) {
     thirdName: third?.name ?? "",
     thirdPoints: Number(third?.points ?? 0),
 
-    progress: through > 0 ? `Through ${through}` : "Starting",
+    progress: through > 0 ? `Thru ${through}` : "Starting",
     status: "LIVE",
   };
 
