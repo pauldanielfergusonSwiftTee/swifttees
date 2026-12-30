@@ -8,6 +8,7 @@ import PageContainer from "@/components/PageContainer";
 import { getPlayers } from "@/lib/players";
 import { buildRoundPairStandings, type RoundPairStanding } from "@/lib/roundPairStandings";
 import FinaleReveal from "@/components/FinaleReveal";
+import { buildFinaleAwards, type CeremonyAward } from "@/lib/finale-awards";
 import { finaleFreezeAfter, finaleHideHoles, finalRoundNumber, isFinaleLocked, visibleFinaleScores } from "@/lib/finale";
 import { useActiveTournament } from "../hooks/useActiveTournament";
 import {
@@ -1168,6 +1169,7 @@ EVENT_SLUG = tournament?.slug ?? "";
   const [scorecards, setScorecards] = useState<Record<string, LeaderboardRoundCard[]>>({});
   const [pairIcons, setPairIcons] = useState<Record<string,string[]>>({});
   const [finaleDataKey, setFinaleDataKey] = useState("");
+  const [finaleAwards, setFinaleAwards] = useState<CeremonyAward[]>([]);
   const [revealCompleteKey, setRevealCompleteKey] = useState("");
   const [standingsView, setStandingsView] = useState<{ key: string; view: "pairs" | "overall" } | null>(null);
   const [moments, setMoments] = useState<LiveMomentRow[]>([]);
@@ -1624,7 +1626,7 @@ const visibleMoments = hasScoringActivity
 
 // Sync the finished leaderboard to the iOS Live Activity.
 // This consumes finalRows only — it does not alter scoring calculations.
-if (hasScoringActivity && finalRows.length > 0 && !(tournament.finale_revealed_at && Date.now() - Date.parse(tournament.finale_revealed_at) < 8000)) {
+if (hasScoringActivity && finalRows.length > 0 && !(tournament.finale_revealed_at && Date.now() - Date.parse(tournament.finale_revealed_at) < 60000)) {
   const activityRows = tournament.rounds?.length === 1 && isScrambleRound
     ? buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players).map((pair) => ({name: pair.label, points: pair.points, through: pair.through}))
     : finalRows;
@@ -1671,6 +1673,30 @@ setPairIcons(nextPairIcons);
 setLeaderboard(finalRows);
 setTeamStandings(sortedTeams);
 setMoments(visibleMoments);
+if (tournament.finale_revealed_at) {
+  const pairEvent = tournamentSetup.rounds.length === 1 && isScrambleRound;
+  const candidates = pairEvent
+    ? buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players).map(pair => ({
+        name: pair.label, points: pair.points, cards: nextScorecards[`pair:${pair.key}`] ?? [],
+      }))
+    : finalRows.map(player => ({name:player.name,points:player.points,cards:nextScorecards[`player:${player.id}`] ?? []}));
+  const ceremonyPairs = new Map<string,string>();
+  for (const round of tournamentSetup.rounds) {
+    for (const pair of buildRoundPairStandings(round,scrambleScores,players)) ceremonyPairs.set(pair.key,pair.label);
+  }
+  const shots = [
+    ...stablefordScores.map((row:any) => {
+      const round = tournamentSetup.rounds.find((r:any) => getRoundNumber(r) === Number(row.round_number));
+      return {name: String(players.find((p:any) => Number(p.id) === Number(row.player_id))?.name ?? ""), round:Number(row.round_number),hole:Number(row.hole_number),gross:Number(row.gross_score ?? 0),par:getHolePar(round,Number(row.hole_number))};
+    }),
+    ...scrambleScores.map((row:any) => {
+      const info = getPairInfoForScrambleScore(row,tournamentSetup,players);
+      const label = ceremonyPairs.get(`${row.round_number}-${row.group_number}-${row.pair_number}`);
+      return {name:label ?? info.pairNames,round:Number(row.round_number),hole:Number(row.hole_number),gross:Number(row.gross_score ?? 0),par:getHolePar(info.round,Number(row.hole_number))};
+    }),
+  ];
+  setFinaleAwards(buildFinaleAwards(bonusWinners,shots,candidates,tournamentSetup.rounds.length));
+} else setFinaleAwards([]);
 setFinaleDataKey(`${eventSlug}:${tournament.finale_revealed_at ?? ""}`);
     setLastUpdatedAt(
       new Date().toLocaleTimeString("en-GB", {
@@ -1710,6 +1736,7 @@ saveStoredPairStandings(
     setPairIcons({});
     setExpandedRow(null);
     setFinaleDataKey("");
+    setFinaleAwards([]);
     setMoments([]);
 setLastUpdatedAt("");
 setCurrentRound(null);
@@ -1778,7 +1805,7 @@ useEffect(() => {
   const finaleAnimating = finaleRevealed && revealCompleteKey !== revealKey;
   const finaleReady = finaleRevealed && finaleDataKey === revealKey;
   const pairFinale = tournament?.rounds?.length === 1 && isPairRound;
-  const finaleEntries = pairFinale ? roundPairStandings.map((pair) => ({name: pair.label, points: pair.points})) : leaderboard.map((player) => ({name: player.name, points: player.points}));
+  const finaleEntries = pairFinale ? roundPairStandings.filter(pair => pair.through > 0).map((pair) => ({name: pair.label, points: pair.points})) : leaderboard.filter(player => (scorecards[`player:${player.id}`] ?? []).some(card=>card.holes.some(h=>h.gross !== null)) || player.bonusIcons.length > 0).map((player) => ({name: player.name, points: player.points}));
   const freezeCutoff = finaleFreezeAfter(tournament);
   const finalRound = finalRoundNumber(tournament);
   const rowIsFrozen = (key: string) => {
@@ -1839,8 +1866,8 @@ useEffect(() => {
             </div>
           </section>
         )}
-        {finaleReady && finaleEntries.length > 0 && (
-          <FinaleReveal key={revealKey} eventName={tournament?.name ?? "Swift Tees"} entries={finaleEntries} category={pairFinale ? "Scramble pairs · Final standings" : "Overall tournament · Final standings"} teamEntries={pairFinale ? [] : teamStandings.map((team) => ({name:team.team,points:team.points}))} onComplete={completeReveal} onReplay={replayReveal} />
+        {finaleReady && (
+          <FinaleReveal key={revealKey} eventName={tournament?.name ?? "Swift Tees"} entries={finaleEntries} awards={finaleAwards} category={pairFinale ? "Scramble pairs · Final standings" : "Overall tournament · Final standings"} teamEntries={pairFinale ? [] : teamStandings.map((team) => ({name:team.team,points:team.points}))} onComplete={completeReveal} onReplay={replayReveal} />
         )}
         {finaleAnimating && !finaleReady && <p className="rounded-2xl bg-red-50 p-4 text-center text-xs font-semibold text-red-800">Preparing the winner reveal…</p>}
         {!finaleAnimating && isPairRound && (
