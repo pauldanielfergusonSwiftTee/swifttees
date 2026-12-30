@@ -5,6 +5,7 @@ import { getScores, getScrambleScores, getBonusWinners } from "@/lib/scores";
 import { calculateStablefordPoints } from "@/lib/stableford";
 import { supabase } from "@/lib/supabase";
 import { useActiveTournament } from "../hooks/useActiveTournament";
+import { isFinaleLocked, visibleFinaleScores, finaleFreezeAfter } from "@/lib/finale";
 
 function teamDot(team: string) {
   if (team === "Blue") return "bg-blue-500";
@@ -99,7 +100,8 @@ export default function LiveScorecardsPage() {
   const [bonusWinners, setBonusWinners] = useState<any[]>([]);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
-  const { tournament, loading } = useActiveTournament();
+  const { tournament, loading } = useActiveTournament(3000);
+  const [finaleLocked, setFinaleLocked] = useState(false);
   const EVENT_SLUG = tournament?.slug ?? "";
 
   const loadScorecardData = useCallback(async () => {
@@ -179,13 +181,18 @@ export default function LiveScorecardsPage() {
       setTournamentSetup(setup);
       setRoundId((current) => current ?? setup.rounds?.[0]?.id ?? null);
 
-      const [savedScores, savedScrambleScores, savedBonuses] =
+      const [allScores, allScrambleScores, allBonuses] =
         await Promise.all([
           getScores(EVENT_SLUG),
           getScrambleScores(EVENT_SLUG),
           getBonusWinners(EVENT_SLUG),
         ]);
 
+      const locked = isFinaleLocked(tournament, allScores, allScrambleScores);
+      const savedScores = visibleFinaleScores(tournament, allScores, locked);
+      const savedScrambleScores = visibleFinaleScores(tournament, allScrambleScores, locked);
+      const savedBonuses = visibleFinaleScores(tournament, allBonuses, locked);
+      setFinaleLocked(locked);
       const loadedScores: Record<string, number> = {};
 
       savedScores.forEach((row: any) => {
@@ -534,6 +541,7 @@ export default function LiveScorecardsPage() {
             Live Round Scorecards
           </p>
         </header>
+        {finaleLocked && <div className="mb-3 rounded-xl border border-red-300 bg-red-50 p-3 text-center text-sm font-bold text-red-800">🔒 Scorecards frozen through hole {finaleFreezeAfter(tournament)}. Final holes hidden until the winners reveal.</div>}
 
         {tournamentSetup.rounds.length > 1 && (
           <div

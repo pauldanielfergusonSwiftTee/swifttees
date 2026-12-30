@@ -6,6 +6,8 @@ import Image from "next/image";
 import PageContainer from "@/components/PageContainer";
 import { getPlayers } from "@/lib/players";
 import { buildRoundPairStandings, type RoundPairStanding } from "@/lib/roundPairStandings";
+import FinaleReveal from "@/components/FinaleReveal";
+import { finaleFreezeAfter, finaleHideHoles, isFinaleLocked, visibleFinaleScores } from "@/lib/finale";
 import { useActiveTournament } from "../hooks/useActiveTournament";
 import {
   getScores,
@@ -1142,11 +1144,14 @@ async function saveGeneratedMoments(moments: LiveMomentRow[]) {
 }
 
 export default function LiveCentrePage() {
-  const { tournament, loading } = useActiveTournament();
+  const { tournament, loading } = useActiveTournament(3000);
 EVENT_SLUG = tournament?.slug ?? "";
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [teamStandings, setTeamStandings] = useState<TeamStanding[]>([]);
   const [roundPairStandings, setRoundPairStandings] = useState<RoundPairStanding[]>([]);
+  const [finaleLocked, setFinaleLocked] = useState(false);
+  const [finaleDataKey, setFinaleDataKey] = useState("");
+  const [revealCompleteKey, setRevealCompleteKey] = useState("");
   const [standingsView, setStandingsView] = useState<{ key: string; view: "pairs" | "overall" } | null>(null);
   const [moments, setMoments] = useState<LiveMomentRow[]>([]);
   
@@ -1216,9 +1221,9 @@ const tournamentPlayerIds = new Set(
 );
 const [
   players,
-  scores,
-  scrambleScores,
-  bonusWinners,
+  allScores,
+  allScrambleScores,
+  allBonusWinners,
   savedMoments,
 ] = await Promise.all([
   getPlayers(),
@@ -1228,10 +1233,15 @@ getBonusWinners(eventSlug),
 getLiveMoments(eventSlug),
 ]);
 
+    const locked = isFinaleLocked(tournament, allScores, allScrambleScores);
+    const scores = visibleFinaleScores(tournament, allScores, locked);
+    const scrambleScores = visibleFinaleScores(tournament, allScrambleScores, locked);
+    const bonusWinners = visibleFinaleScores(tournament, allBonusWinners, locked);
+    setFinaleLocked(locked);
     const currentRoundInfo = getCurrentRoundInfo(
   tournamentSetup,
-  scores,
-  scrambleScores
+  allScores,
+  allScrambleScores
 );
 setCurrentRound(currentRoundInfo.round ?? null);
 setRoundPairStandings(buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players));
@@ -1570,10 +1580,13 @@ const visibleMoments = hasScoringActivity
 
 // Sync the finished leaderboard to the iOS Live Activity.
 // This consumes finalRows only — it does not alter scoring calculations.
-if (hasScoringActivity && finalRows.length > 0) {
-  const first = finalRows[0];
-  const second = finalRows[1];
-  const third = finalRows[2];
+if (hasScoringActivity && finalRows.length > 0 && !(tournament.finale_enabled && tournament.finale_revealed_at && Date.now() - Date.parse(tournament.finale_revealed_at) < 8000)) {
+  const activityRows = tournament.rounds?.length === 1 && isScrambleRound
+    ? buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players).map((pair) => ({name: pair.label, points: pair.points, through: pair.through}))
+    : finalRows;
+  const first = activityRows[0];
+  const second = activityRows[1];
+  const third = activityRows[2];
 
   const roundNumber = currentRoundInfo.roundNumber;
   const roundName = roundNumber
@@ -1581,7 +1594,7 @@ if (hasScoringActivity && finalRows.length > 0) {
   : "Live";
 
   const through = Math.max(
-    ...finalRows.map((row) => Number(row.through ?? 0))
+    ...activityRows.map((row) => Number(row.through ?? 0))
   );
 
   const liveActivityData = {
@@ -1597,8 +1610,8 @@ if (hasScoringActivity && finalRows.length > 0) {
     thirdName: third?.name ?? "",
     thirdPoints: Number(third?.points ?? 0),
 
-    progress: through > 0 ? `Thru ${through}` : "Starting",
-    status: "LIVE",
+    progress: locked ? `Frozen thru ${finaleFreezeAfter(tournament)}` : through > 0 ? `Thru ${through}` : "Starting",
+    status: locked ? "FROZEN" : "LIVE",
   };
 
   try {
@@ -1612,6 +1625,7 @@ if (hasScoringActivity && finalRows.length > 0) {
 setLeaderboard(finalRows);
 setTeamStandings(sortedTeams);
 setMoments(visibleMoments);
+setFinaleDataKey(`${eventSlug}:${tournament.finale_revealed_at ?? ""}`);
     setLastUpdatedAt(
       new Date().toLocaleTimeString("en-GB", {
         hour: "2-digit",
@@ -1646,6 +1660,7 @@ saveStoredPairStandings(
     setLeaderboard([]);
     setTeamStandings([]);
     setRoundPairStandings([]);
+    setFinaleDataKey("");
     setMoments([]);
 setLastUpdatedAt("");
 setCurrentRound(null);
@@ -1709,6 +1724,14 @@ useEffect(() => {
   const showPairs = isPairRound && (standingsView?.key === standingsKey
     ? standingsView.view === "pairs"
     : tournament?.rounds?.length === 1);
+  const revealKey = `${tournament?.slug ?? ""}:${tournament?.finale_revealed_at ?? ""}`;
+  const finaleRevealed = Boolean(tournament?.finale_enabled && tournament?.finale_revealed_at);
+  const finaleAnimating = finaleRevealed && revealCompleteKey !== revealKey;
+  const finaleReady = finaleRevealed && finaleDataKey === revealKey;
+  const pairFinale = tournament?.rounds?.length === 1 && isPairRound;
+  const finaleEntries = pairFinale ? roundPairStandings.map((pair) => ({name: pair.label, points: pair.points})) : leaderboard.map((player) => ({name: player.name, points: player.points}));
+  const completeReveal = useCallback(() => setRevealCompleteKey(revealKey), [revealKey]);
+  const replayReveal = useCallback(() => setRevealCompleteKey(""), []);
 
   return (
     <PageContainer className="!bg-[#f5f4ee] text-slate-900">
@@ -1735,18 +1758,38 @@ useEffect(() => {
 )}
           <p className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-semibold text-green-800">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-green-600" />
-            {loading ? "Loading tournament…" : "Live leaderboard"}
+            {loading ? "Loading tournament…" : finaleLocked ? "Standings frozen" : finaleRevealed ? "Final results" : "Live leaderboard"}
             {lastUpdatedAt && <span className="font-normal text-slate-500"> · Updated {lastUpdatedAt}</span>}
           </p>
         </header>
 
-        {isPairRound && (
+        {finaleLocked && (
+          <section aria-label="Frozen standings" className="mb-3 overflow-hidden rounded-2xl border border-red-300 bg-red-50 p-3 text-red-950 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-[.2em] text-red-700">🔒 The finale</p>
+                <h2 className="mt-1 text-lg font-black">Leaderboard frozen</h2>
+                <p className="mt-1 text-xs font-medium">Standings through hole {finaleFreezeAfter(tournament)}. Final {finaleHideHoles(tournament)} {finaleHideHoles(tournament) === 1 ? "hole" : "holes"} are locked.</p>
+              </div>
+              <div className="rounded-xl border border-red-300 bg-red-100 px-3 py-3 text-center">
+                <p aria-hidden="true" className="select-none text-lg font-black tracking-widest text-red-700 blur-[3px]">•••</p>
+                <p className="text-[9px] font-black uppercase text-red-700">Hidden</p>
+              </div>
+            </div>
+            <p className="mt-2 border-t border-red-200 pt-2 text-[11px] font-semibold text-red-800">Keep entering scores. The live reveal will unlock the final standings.</p>
+          </section>
+        )}
+        {finaleReady && finaleEntries.length > 0 && (
+          <FinaleReveal key={revealKey} eventName={tournament?.name ?? "Swift Tees"} entries={finaleEntries} category={pairFinale ? "Scramble pairs · Final standings" : "Overall tournament · Final standings"} teamEntries={pairFinale ? [] : teamStandings.map((team) => ({name:team.team,points:team.points}))} onComplete={completeReveal} onReplay={replayReveal} />
+        )}
+        {finaleAnimating && !finaleReady && <p className="rounded-2xl bg-red-50 p-4 text-center text-xs font-semibold text-red-800">Preparing the winner reveal…</p>}
+        {!finaleAnimating && isPairRound && (
           <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-green-950/10 bg-white p-1 shadow-sm" aria-label="Leaderboard view">
             <button type="button" aria-pressed={showPairs} onClick={() => setStandingsView({ key: standingsKey, view: "pairs" })} className={`rounded-lg px-2 py-2 text-sm font-bold ${showPairs ? "bg-green-800 text-white" : "text-slate-600"}`}>Pairs</button>
             <button type="button" aria-pressed={!showPairs} onClick={() => setStandingsView({ key: standingsKey, view: "overall" })} className={`rounded-lg px-2 py-2 text-sm font-bold ${!showPairs ? "bg-green-800 text-white" : "text-slate-600"}`}>Overall</button>
           </div>
         )}
-        {showPairs && (
+        {!finaleAnimating && showPairs && (
           <section aria-label="Scramble pairs standings" className="mb-3 overflow-hidden rounded-2xl border border-green-950/10 bg-white shadow-sm">
             <div className="px-4 py-2.5">
               <h2 className="text-sm font-bold text-green-950">Pairs Leaderboard</h2>
@@ -1771,7 +1814,7 @@ useEffect(() => {
                         {progressText(pair.through)}
                       </div>
                     </th>
-                    <td className="py-3 pr-4 text-right text-lg font-black tabular-nums text-green-900">{pair.points}</td>
+                    <td className="py-3 pr-4 text-right text-lg font-black tabular-nums text-green-900">{pair.points}{finaleLocked && <span className="block text-[9px] font-black text-red-700" aria-label="Final score hidden">🔒 <span aria-hidden="true" className="inline-block select-none blur-[2px]">•••</span></span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1779,7 +1822,7 @@ useEffect(() => {
             {roundPairStandings.length === 0 && <p className="px-5 py-8 text-center text-sm text-slate-500">Set up the round's scramble pairs to see the standings.</p>}
           </section>
         )}
-        {!showPairs && teamStandings.length > 0 && (
+        {!finaleAnimating && !showPairs && teamStandings.length > 0 && (
           <section
             aria-label="Team standings"
             className="mb-3 rounded-2xl border border-green-950/10 bg-white px-2.5 pb-2.5 pt-2.5 shadow-sm"
@@ -1831,6 +1874,7 @@ useEffect(() => {
                     <p className="mt-0.5 text-[23px] font-black leading-none tabular-nums text-green-900">
                       {team.points}
                     </p>
+                    {finaleLocked && <p className="text-[9px] font-black text-red-700" aria-label="Final score hidden">🔒 <span aria-hidden="true" className="inline-block select-none blur-[2px]">•••</span></p>}
                     <p className="mt-0.5 text-[9px] font-semibold text-slate-500">
                       {progressText(team.through)}
                     </p>
@@ -1859,7 +1903,7 @@ useEffect(() => {
           </section>
         )}
 
-        {!showPairs && (<section aria-label="Individual standings" className="mb-3 overflow-hidden rounded-2xl border border-green-950/10 bg-white shadow-sm">
+        {!finaleAnimating && !showPairs && (<section aria-label="Individual standings" className="mb-3 overflow-hidden rounded-2xl border border-green-950/10 bg-white shadow-sm">
           <div className="px-4 py-2.5">
             <h2 className="text-sm font-bold text-green-950">Individual Leaderboard</h2>
           </div>
@@ -1908,6 +1952,7 @@ useEffect(() => {
                       </span>
                       <span className="text-lg font-black tabular-nums text-green-900">
                         {player.points}
+                        {finaleLocked && <span className="block text-[9px] font-black text-red-700" aria-label="Final score hidden">🔒 <span aria-hidden="true" className="inline-block select-none blur-[2px]">•••</span></span>}
                       </span>
                     </div>
                   </td>
@@ -1939,7 +1984,7 @@ useEffect(() => {
   </div>
 </section>
 
-{moments.length > 0 && (
+{!finaleLocked && !finaleAnimating && moments.length > 0 && (
         <section className="mt-2 flex h-[340px] flex-col rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
           <div className="mb-2 flex shrink-0 items-center justify-between gap-2 px-1">
             <div className="flex min-w-0 items-center gap-2">

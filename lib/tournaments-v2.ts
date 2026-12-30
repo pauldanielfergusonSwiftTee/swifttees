@@ -67,3 +67,11 @@ export async function deleteTournamentV2(slug: string) {
 
   if (error) throw error;
 }
+export async function updateTournamentFinale(slug: string, patch: {
+  finale_enabled?: boolean; finale_hide_holes?: number; finale_revealed_at?: string | null;
+}) {
+  const { data, error } = await supabase.from("tournaments_v2").update(patch).eq("slug", slug)
+    .select("slug,finale_enabled,finale_hide_holes,finale_revealed_at").single();
+  if (error) throw error;
+  return data;
+}

@@ -8,8 +8,10 @@ import {
   getAllTournamentsV2,
   setActiveTournamentV2,
   deleteTournamentV2,
+  updateTournamentFinale,
 } from "../../lib/tournaments-v2";
-import { resetEventScores } from "../../lib/scores";
+import { resetEventScores, getScores, getScrambleScores, checkTournamentResults } from "../../lib/scores";
+import { finaleCompletion, finaleHideHoles } from "../../lib/finale";
 type Player = {
   id: number;
   name: string;
@@ -130,6 +132,7 @@ const editorRef = useRef<HTMLDivElement | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 const [resettingSlug, setResettingSlug] = useState("");
 const [saveMessage, setSaveMessage] = useState("");
+const [finaleBusySlug, setFinaleBusySlug] = useState("");
 const [useGroups, setUseGroups] = useState(false);
   const [livePushesEnabled, setLivePushesEnabled] = useState(true);
   useEffect(() => {
@@ -675,6 +678,35 @@ await loadSavedTournaments();
     }
   }
 
+  async function handleFinaleSettings(tournament: any, patch: Parameters<typeof updateTournamentFinale>[1]) {
+    if (patch.finale_enabled === false && tournament.finale_enabled && !window.confirm("Turn off finale mode? The leaderboard will become live again, including any hidden scores.")) return;
+    setFinaleBusySlug(tournament.slug);
+    try {
+      await updateTournamentFinale(tournament.slug, patch);
+      await loadSavedTournaments();
+      setSaveMessage("✅ Finale settings saved.");
+    } catch (error: any) {
+      setSaveMessage("❌ " + (error?.message ?? "Could not update finale settings."));
+    } finally { setFinaleBusySlug(""); }
+  }
+
+  async function handleFinaleReveal(tournament: any) {
+    setFinaleBusySlug(tournament.slug);
+    try {
+      const [scores, scrambles] = await Promise.all([getScores(tournament.slug), getScrambleScores(tournament.slug)]);
+      const completion = finaleCompletion(tournament, scores, scrambles);
+      if (completion.completed === 0) { setSaveMessage("❌ No completed scores to reveal yet."); return; }
+      const warning = completion.ready ? "" : `Only ${completion.completed}/${completion.expected} score entries are recorded. Missing holes will affect the final result.\n\n`;
+      if (!window.confirm(warning + "Launch the winners reveal for everyone? Hidden scores will become public.")) return;
+      await updateTournamentFinale(tournament.slug, { finale_revealed_at: new Date().toISOString() });
+      await loadSavedTournaments();
+      setSaveMessage("🏆 Winners reveal launched! Open the Leaderboard to watch.");
+      try { await checkTournamentResults(tournament); } catch (error) { console.error(error); }
+    } catch (error: any) {
+      setSaveMessage("❌ " + (error?.message ?? "Could not launch reveal."));
+    } finally { setFinaleBusySlug(""); }
+  }
+
   function loadTournamentIntoEditor(tournament: any) {
     setEditingSlug(tournament.slug ?? "");
     setEventName(tournament.name ?? "");
@@ -798,6 +830,8 @@ async function handleResetTournament(tournament: any) {
     setSaveMessage("");
 
     await resetEventScores(tournamentSlug);
+    if (tournament.finale_revealed_at) await updateTournamentFinale(tournamentSlug, { finale_revealed_at: null });
+    await loadSavedTournaments();
 
     /*
       Save a reset marker for the Live Centre.
@@ -1002,6 +1036,17 @@ async function handleResetTournament(tournament: any) {
   </div>
 </div>
 
+<section className="mt-3 rounded-xl border border-emerald-800 bg-green-950 p-3 text-white">
+  <div className="flex items-center justify-between gap-2">
+    <div><h4 className="font-black text-amber-200">🏆 Finale mode</h4><p className="text-xs text-emerald-100">Freeze the public leaderboard. Scoring stays open.</p></div>
+    <button type="button" disabled={finaleBusySlug === tournament.slug} onClick={() => handleFinaleSettings(tournament, { finale_enabled: !tournament.finale_enabled, finale_revealed_at: null })} className={`rounded-full px-3 py-2 text-xs font-black ${tournament.finale_enabled ? "bg-emerald-400 text-green-950" : "bg-white/15 text-white"}`}>{tournament.finale_enabled ? "Enabled" : "Off"}</button>
+  </div>
+  <label className="mt-3 block text-xs font-bold text-emerald-100">Freeze before</label>
+  <select value={finaleHideHoles(tournament)} disabled={finaleBusySlug === tournament.slug || Boolean(tournament.finale_revealed_at)} onChange={(e) => handleFinaleSettings(tournament, { finale_hide_holes: Number(e.target.value) })} className="mt-1 w-full rounded-lg border border-emerald-700 bg-white p-2 text-sm font-bold text-green-950">
+    <option value={3}>Hole 16 · last 3 holes</option><option value={2}>Hole 17 · last 2 holes</option><option value={1}>Hole 18 · last hole</option>
+  </select>
+  {tournament.finale_enabled && <button type="button" disabled={!tournament.is_active || Boolean(tournament.finale_revealed_at) || finaleBusySlug === tournament.slug} onClick={() => handleFinaleReveal(tournament)} className="mt-3 w-full rounded-lg bg-amber-300 p-3 text-sm font-black text-green-950 disabled:opacity-50">{tournament.finale_revealed_at ? "✓ Winners revealed" : finaleBusySlug === tournament.slug ? "Please wait…" : "🏆 Reveal the winners"}</button>}
+</section>
 <div className="mt-3 flex flex-wrap gap-2">
   
 

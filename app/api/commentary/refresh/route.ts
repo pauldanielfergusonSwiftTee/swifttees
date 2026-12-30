@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hasFinaleStarted } from "@/lib/finale";
 import { createClient } from "@supabase/supabase-js";
 
 import {
@@ -3410,6 +3411,13 @@ export async function POST(
       bonusWinnersResult.error
     ) {
       throw bonusWinnersResult.error;
+    }
+
+    const { data: finaleControl, error: finaleControlError } = await supabase.from("tournaments_v2")
+      .select("finale_enabled,finale_hide_holes,finale_revealed_at,rounds").eq("slug", eventSlug).maybeSingle();
+    if (finaleControlError) throw finaleControlError;
+    if (hasFinaleStarted(finaleControl, scoresResult.data ?? [], scrambleResult.data ?? [])) {
+      return NextResponse.json({ success: true, finaleFrozen: !finaleControl?.finale_revealed_at, generatedMoments: 0, createdMoments: 0, pushed: 0 });
     }
 
     const currentBonusWinners =

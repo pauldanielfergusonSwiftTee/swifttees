@@ -1119,7 +1119,8 @@ function buildTeamResult(
 
 async function saveResultAndPush(
   supabase: any,
-  moment: ResultMoment
+  moment: ResultMoment,
+  suppressPush = false
 ) {
   /*
    * INSERT rather than UPSERT.
@@ -1159,6 +1160,8 @@ async function saveResultAndPush(
       pushed: false,
     };
   }
+
+  if (suppressPush) return { created: true, duplicate: false, pushed: false };
 
   let pushed = false;
 
@@ -1279,6 +1282,12 @@ export async function POST(
         serviceRoleKey
       );
 
+    const { data: finaleControl, error: finaleControlError } = await supabase.from("tournaments_v2")
+      .select("finale_enabled,finale_revealed_at").eq("slug", eventSlug).maybeSingle();
+    if (finaleControlError) throw finaleControlError;
+    if (finaleControl?.finale_enabled && !finaleControl.finale_revealed_at)
+      return NextResponse.json({ success: true, finalePending: true, created: 0, pushed: 0 });
+
     const [
       stablefordResult,
       scrambleResult,
@@ -1381,7 +1390,10 @@ export async function POST(
      * Both builders are tie-aware and use the Swift Tees overall totals,
      * including configured bonus points.
      */
-    if (tournamentComplete) {
+    if (tournamentComplete && finaleControl?.finale_enabled && tournament.rounds.length === 1 && isScrambleRound(tournament.rounds[0])) {
+      const pairResult = buildScrambleRoundResult(tournament.rounds[0], tournament, scrambleScores);
+      if (pairResult) moments.push(pairResult);
+    } else if (tournamentComplete) {
       const teamMode =
         tournament.team_mode ===
           "teams" ||
@@ -1425,7 +1437,8 @@ export async function POST(
       const result =
         await saveResultAndPush(
           supabase,
-          moment
+          moment,
+          Boolean(finaleControl?.finale_enabled)
         );
 
       if (result.created) {
