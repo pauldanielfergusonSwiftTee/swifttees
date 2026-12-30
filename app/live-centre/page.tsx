@@ -265,7 +265,7 @@ function AchievementIcons({icons}:{icons: string[]}) {
 }
 
 function FinaleRowBadge({frozen, cutoff}:{frozen:boolean;cutoff:number}) {
-  return frozen ? <span title={`Points frozen through hole ${cutoff}; final scores hidden`} className="mt-1 inline-flex items-center whitespace-nowrap rounded bg-red-100 px-1.5 py-0.5 text-[9px] font-black uppercase leading-tight text-red-800">🔒 Frozen</span> : <span title={`Scores still update through hole ${cutoff}`} className="mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-black uppercase leading-tight text-green-800"><span className="h-1.5 w-1.5 rounded-full bg-green-600" aria-hidden="true"/>Live</span>;
+  return frozen ? <span title={`Points frozen through hole ${cutoff}; final scores hidden`} className="mt-1 inline-flex items-center whitespace-nowrap rounded bg-red-100 px-1.5 py-0.5 text-[9px] font-black uppercase leading-tight text-red-800">🔒 Frozen after {cutoff}</span> : <span title={`Scores still update through hole ${cutoff}`} className="mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-black uppercase leading-tight text-green-800"><span className="h-1.5 w-1.5 rounded-full bg-green-600" aria-hidden="true"/>Live</span>;
 }
 
 function normaliseBonusType(type: string) {
@@ -1862,7 +1862,7 @@ useEffect(() => {
                 <tr>
                   <th scope="col" className="w-10 py-2 text-center">#</th>
                   <th scope="col" className="py-2">Pair</th>
-                  <th scope="col" className={`${finaleLocked ? "w-[80px]" : "w-[62px]"} py-2 pr-3 text-right`}>Points</th>
+                  <th scope="col" className={`${finaleLocked ? "w-[105px]" : "w-[62px]"} py-2 pr-3 text-right`}>Points</th>
                 </tr>
               </thead>
               <tbody>
@@ -1879,7 +1879,7 @@ useEffect(() => {
                         <AchievementIcons icons={pairIcons[pair.key] ?? []}/>
                       </div>
                     </th>
-                    <td className="py-3 pr-3 text-right"><div className={`text-lg font-black tabular-nums ${pairStatusVisible && rowIsFrozen(`pair:${pair.key}`) ? "text-red-800" : "text-green-900"}`}>{blurFrozenPoints && pairStatusVisible && rowIsFrozen(`pair:${pair.key}`) ? <HiddenPoints/> : pair.points}</div>{pairStatusVisible && <FinaleRowBadge frozen={rowIsFrozen(`pair:${pair.key}`)} cutoff={freezeCutoff}/>}</td>
+                    <td className="py-3 pr-3 text-right"><div className={`text-lg font-black tabular-nums ${pairStatusVisible && rowIsFrozen(`pair:${pair.key}`) ? "text-red-800" : "text-green-900"}`}>{blurFrozenPoints && pairStatusVisible && rowIsFrozen(`pair:${pair.key}`) ? <HiddenPoints/> : <>{pair.points}{pairStatusVisible && rowIsFrozen(`pair:${pair.key}`) && <span className="ml-0.5 text-[10px] font-bold">pts</span>}</>}</div>{pairStatusVisible && <FinaleRowBadge frozen={rowIsFrozen(`pair:${pair.key}`)} cutoff={freezeCutoff}/>}</td>
                   </tr>
                   {expandedRow === `pair:${pair.key}` && <tr id={`scorecard-pair-${pair.key}`}><td colSpan={3} className="border-b border-slate-200 bg-[#f7faf6] px-2 py-2"><LeaderboardScorecard rounds={scorecards[`pair:${pair.key}`] ?? []} hidePoints={blurFrozenPoints && pairStatusVisible && rowIsFrozen(`pair:${pair.key}`)} /></td></tr>}
                   </Fragment>
@@ -1979,7 +1979,7 @@ useEffect(() => {
               <tr>
                 <th scope="col" className="w-10 py-2 text-center">#</th>
                 <th scope="col" className="py-2">Player</th>
-                <th scope="col" className={`${finaleLocked ? "w-[80px]" : "w-[62px]"} py-2 pr-3 text-right`}>Points</th>
+                <th scope="col" className={`${finaleLocked ? "w-[105px]" : "w-[62px]"} py-2 pr-3 text-right`}>Points</th>
               </tr>
             </thead>
             <tbody>
@@ -2008,7 +2008,7 @@ useEffect(() => {
                         {player.movement.icon}
                       </span>
                       <span className={`text-lg font-black tabular-nums ${rowIsFrozen(`player:${player.id}`) ? "text-red-800" : "text-green-900"}`}>
-                        {blurFrozenPoints && rowIsFrozen(`player:${player.id}`) ? <HiddenPoints/> : player.points}
+                        {blurFrozenPoints && rowIsFrozen(`player:${player.id}`) ? <HiddenPoints/> : <>{player.points}{rowIsFrozen(`player:${player.id}`) && <span className="ml-0.5 text-[10px] font-bold">pts</span>}</>}
                       </span>
                     </div>
                     {finaleLocked && <FinaleRowBadge frozen={rowIsFrozen(`player:${player.id}`)} cutoff={freezeCutoff}/>}
