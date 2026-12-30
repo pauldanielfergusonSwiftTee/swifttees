@@ -3,8 +3,14 @@
 import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
+import { dismissLiveActivity } from "@/lib/liveActivity";
 
 export default function NativePushRegister() {
+  // Dismiss any previously started activity independently of push permission.
+  useEffect(() => {
+    void dismissLiveActivity();
+  }, []);
+
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) {
       return;
