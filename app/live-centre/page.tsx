@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import PageContainer from "@/components/PageContainer";
 import { getPlayers } from "@/lib/players";
+import { buildRoundPairStandings, type RoundPairStanding } from "@/lib/roundPairStandings";
 import { useActiveTournament } from "../hooks/useActiveTournament";
 import {
   getScores,
@@ -1145,6 +1146,8 @@ export default function LiveCentrePage() {
 EVENT_SLUG = tournament?.slug ?? "";
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [teamStandings, setTeamStandings] = useState<TeamStanding[]>([]);
+  const [roundPairStandings, setRoundPairStandings] = useState<RoundPairStanding[]>([]);
+  const [standingsView, setStandingsView] = useState<{ key: string; view: "pairs" | "overall" } | null>(null);
   const [moments, setMoments] = useState<LiveMomentRow[]>([]);
   
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -1231,6 +1234,7 @@ getLiveMoments(eventSlug),
   scrambleScores
 );
 setCurrentRound(currentRoundInfo.round ?? null);
+setRoundPairStandings(buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players));
     const stablefordScores = scores.filter(
       (score: any) => score.score_type === "stableford" && score.player_id
     );
@@ -1641,6 +1645,7 @@ saveStoredPairStandings(
   if (!loading && tournament) {
     setLeaderboard([]);
     setTeamStandings([]);
+    setRoundPairStandings([]);
     setMoments([]);
 setLastUpdatedAt("");
 setCurrentRound(null);
@@ -1699,6 +1704,12 @@ useEffect(() => {
 }, [tournament?.slug, loadLeaderboard]);
 
 
+  const isPairRound = currentRound?.format === "scramblePairs" || currentRound?.format === "scramble";
+  const standingsKey = `${tournament?.slug ?? ""}-${currentRound?.roundNumber ?? currentRound?.id ?? ""}`;
+  const showPairs = isPairRound && (standingsView?.key === standingsKey
+    ? standingsView.view === "pairs"
+    : tournament?.rounds?.length === 1);
+
   return (
     <PageContainer className="!bg-[#f5f4ee] text-slate-900">
 
@@ -1729,7 +1740,46 @@ useEffect(() => {
           </p>
         </header>
 
-        {teamStandings.length > 0 && (
+        {isPairRound && (
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-green-950/10 bg-white p-1 shadow-sm" aria-label="Leaderboard view">
+            <button type="button" aria-pressed={showPairs} onClick={() => setStandingsView({ key: standingsKey, view: "pairs" })} className={`rounded-lg px-2 py-2 text-sm font-bold ${showPairs ? "bg-green-800 text-white" : "text-slate-600"}`}>Pairs</button>
+            <button type="button" aria-pressed={!showPairs} onClick={() => setStandingsView({ key: standingsKey, view: "overall" })} className={`rounded-lg px-2 py-2 text-sm font-bold ${!showPairs ? "bg-green-800 text-white" : "text-slate-600"}`}>Overall</button>
+          </div>
+        )}
+        {showPairs && (
+          <section aria-label="Scramble pairs standings" className="mb-3 overflow-hidden rounded-2xl border border-green-950/10 bg-white shadow-sm">
+            <div className="px-4 py-2.5">
+              <h2 className="text-sm font-bold text-green-950">Pairs Leaderboard</h2>
+            </div>
+            <table className="w-full table-fixed text-left text-sm">
+              <thead className="border-y border-slate-100 text-[11px] text-slate-500">
+                <tr>
+                  <th scope="col" className="w-10 py-2 text-center">#</th>
+                  <th scope="col" className="py-2">Pair</th>
+                  <th scope="col" className="w-[62px] py-2 pr-4 text-right">Points</th>
+                </tr>
+              </thead>
+              <tbody>
+                {roundPairStandings.map((pair) => (
+                  <tr key={pair.key} className={`border-b border-slate-100 last:border-0 ${pair.position === 1 && pair.through > 0 ? "bg-[#eaf8e9]" : "hover:bg-[#f7faf6]"}`}>
+                    <td className="py-3 text-center text-sm font-black tabular-nums text-slate-500">{pair.position}</td>
+                    <th scope="row" className="py-3 pr-1 font-semibold text-green-950">
+                      <div className="break-words">{pair.label}</div>
+                      {pair.label !== pair.members && <div className="text-[10px] font-medium text-slate-500">{pair.members}</div>}
+                      <div className="text-[10px] font-medium text-slate-400">
+                        {pair.gross > 0 && <span className="tabular-nums">{pair.gross} shots · </span>}
+                        {progressText(pair.through)}
+                      </div>
+                    </th>
+                    <td className="py-3 pr-4 text-right text-lg font-black tabular-nums text-green-900">{pair.points}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {roundPairStandings.length === 0 && <p className="px-5 py-8 text-center text-sm text-slate-500">Set up the round's scramble pairs to see the standings.</p>}
+          </section>
+        )}
+        {!showPairs && teamStandings.length > 0 && (
           <section
             aria-label="Team standings"
             className="mb-3 rounded-2xl border border-green-950/10 bg-white px-2.5 pb-2.5 pt-2.5 shadow-sm"
@@ -1809,7 +1859,7 @@ useEffect(() => {
           </section>
         )}
 
-        <section aria-label="Individual standings" className="mb-3 overflow-hidden rounded-2xl border border-green-950/10 bg-white shadow-sm">
+        {!showPairs && (<section aria-label="Individual standings" className="mb-3 overflow-hidden rounded-2xl border border-green-950/10 bg-white shadow-sm">
           <div className="px-4 py-2.5">
             <h2 className="text-sm font-bold text-green-950">Individual Leaderboard</h2>
           </div>
@@ -1866,7 +1916,7 @@ useEffect(() => {
             </tbody>
           </table>
           {leaderboard.length === 0 && <p className="px-5 py-8 text-center text-sm text-slate-500">{loading ? "Loading standings…" : "Standings will appear when tournament scores are available."}</p>}
-        </section>
+        </section>)}
 
 <section className="mt-2.5 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm">
   <div className="flex items-center justify-between gap-3">

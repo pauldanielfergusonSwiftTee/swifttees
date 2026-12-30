@@ -26,6 +26,7 @@ type PlayerHandicaps = {
 };
 
 type PairSetup = {
+  pairName?: string;
   player1Id: string;
   player2Id: string;
   finalHandicap: number | "";
@@ -305,6 +306,7 @@ const groups = useGroups
                   player2_id: pair.player2Id ? Number(pair.player2Id) : null,
                   player1: player1?.name ?? "",
                   player2: player2?.name ?? "",
+                  pairName: pair.pairName?.trim() || "",
                   calculatedHandicap,
                   finalHandicap,
                 };
@@ -350,6 +352,7 @@ const groups = useGroups
                     : null,
                   player1: player1?.name ?? "",
                   player2: player2?.name ?? "",
+                  pairName: pair.pairName?.trim() || "",
                   calculatedHandicap,
                   finalHandicap,
                 };
@@ -535,6 +538,18 @@ useGroups,
         };
       })
     );
+  }
+
+  function updatePairName(roundNumber: number, groupIndex: number, pairIndex: number, value: string) {
+    setRounds((current) => current.map((round) => {
+      if (round.roundNumber !== roundNumber) return round;
+      return {
+        ...round,
+        pairs: round.pairs.map((group, g) => group.map((pair, p) =>
+          g === groupIndex && p === pairIndex ? { ...pair, pairName: value } : pair
+        )),
+      };
+    }));
   }
 
   function updatePairFinalHandicap(
@@ -726,6 +741,7 @@ setUseGroups(Boolean(tournament.useGroups ?? hasRealGroups));
               if (!group.pairs?.length) return makeEmptyPairs();
 
               return group.pairs.map((pair: any) => ({
+                pairName: typeof pair.pairName === "string" ? pair.pairName : "",
                 player1Id: pair.player1_id ? String(pair.player1_id) : "",
                 player2Id: pair.player2_id ? String(pair.player2_id) : "",
                 finalHandicap:
@@ -1649,6 +1665,17 @@ async function handleResetTournament(tournament: any) {
                                     </select>
                                   </div>
 
+                                  <label className="mt-3 block text-xs font-bold text-slate-500">
+                                    Pair display name (optional)
+                                    <input
+                                      type="text"
+                                      maxLength={60}
+                                      value={pair.pairName ?? ""}
+                                      placeholder={[getPlayer(pair.player1Id)?.name, getPlayer(pair.player2Id)?.name].filter(Boolean).join(" & ") || "Player 1 & Player 2"}
+                                      onChange={(event) => updatePairName(round.roundNumber, groupIndex, pairIndex, event.target.value)}
+                                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                                    />
+                                  </label>
                                   <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
                                     <p className="text-xs font-bold text-slate-500">
   Calculated Scramble HCP
@@ -1767,6 +1794,17 @@ async function handleResetTournament(tournament: any) {
               </select>
             </div>
 
+            <label className="mt-3 block text-xs font-bold text-slate-500">
+              Pair display name (optional)
+              <input
+                type="text"
+                maxLength={60}
+                value={pair.pairName ?? ""}
+                placeholder={[getPlayer(pair.player1Id)?.name, getPlayer(pair.player2Id)?.name].filter(Boolean).join(" & ") || "Player 1 & Player 2"}
+                onChange={(event) => updatePairName(round.roundNumber, 0, pairIndex, event.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+              />
+            </label>
             <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
               <p className="text-xs font-bold text-slate-500">
   Calculated Scramble HCP (75%)
