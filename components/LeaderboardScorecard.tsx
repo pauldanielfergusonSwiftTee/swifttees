@@ -37,7 +37,11 @@ function hiddenCell(label: string) {
   return <span aria-label={label} className="text-red-700 select-none">●</span>;
 }
 
-function NineScorecard({holes, index}:{holes:HoleCard[];index:number}) {
+export function HiddenPoints() {
+  return <span role="img" aria-label="Points hidden until reveal" className="inline-block rounded bg-red-100 px-1.5 text-red-800"><span aria-hidden="true" className="select-none font-black tracking-widest blur-[3px]">•••</span></span>;
+}
+
+function NineScorecard({holes, index, hidePoints}:{holes:HoleCard[];index:number;hidePoints:boolean}) {
   const played = holes.filter(h => h.gross !== null).length;
   const points = holes.reduce((sum,h) => sum + (h.points ?? 0) + h.bonus,0);
   const gross = holes.reduce((sum,h) => sum + (h.gross ?? 0),0);
@@ -49,7 +53,7 @@ function NineScorecard({holes, index}:{holes:HoleCard[];index:number}) {
       <div className="flex items-center gap-1.5 text-[10px] font-semibold">
         {played > 0 || hasPoints ? <>
           <span className="text-slate-600">{gross} shots</span>
-          <span className="rounded bg-green-100 px-1.5 py-0.5 font-black text-green-900">{points} pts</span>
+          <span className="rounded bg-green-100 px-1.5 py-0.5 font-black text-green-900">{hidePoints ? <HiddenPoints/> : `${points} pts`}</span>
         </> : <span className="text-slate-500">{locked ? "Finale locked" : "Not started"}</span>}
       </div>
     </div>
@@ -71,29 +75,29 @@ function NineScorecard({holes, index}:{holes:HoleCard[];index:number}) {
         </tr>
         <tr className="border-t-2 border-green-800 bg-green-50 text-green-950">
           <th scope="row" className="border-r border-green-800 bg-green-800 px-1 py-2.5 text-left text-[10px] font-black text-white">Points</th>
-          {holes.map(h => <td key={h.hole} className={`border-l border-green-200/80 py-2.5 text-sm font-black ${h.locked ? "bg-red-50 text-red-700" : h.points == null && !h.bonus ? "text-slate-400" : "text-green-950"}`}>{h.locked ? hiddenCell("Hidden points") : h.points != null || h.bonus ? (h.points ?? 0)+h.bonus : "–"}</td>)}
+          {holes.map(h => <td key={h.hole} className={`border-l border-green-200/80 py-2.5 text-sm font-black ${h.locked ? "bg-red-50 text-red-700" : h.points == null && !h.bonus ? "text-slate-400" : "text-green-950"}`}>{h.locked ? hiddenCell("Hidden points") : h.points != null || h.bonus ? hidePoints ? <HiddenPoints/> : (h.points ?? 0)+h.bonus : "–"}</td>)}
         </tr>
       </tbody>
     </table>
   </div>;
 }
 
-export default function LeaderboardScorecard({rounds}:{rounds:LeaderboardRoundCard[]}) {
+export default function LeaderboardScorecard({rounds,hidePoints=false}:{rounds:LeaderboardRoundCard[];hidePoints?:boolean}) {
   if (!rounds.length) return <p className="py-3 text-center text-xs text-slate-500">Scorecard will appear when available.</p>;
   return <div className="space-y-3">
     {rounds.map((round) => <section key={round.number} className="overflow-hidden rounded-xl border border-green-950/15 bg-white shadow-sm">
       <div className="flex items-center justify-between gap-2 bg-[#f4f8f3] px-3 py-2.5">
         <div className="min-w-0">
           <h3 className="text-xs font-black text-green-950">Round {round.number} · {round.course}</h3>
-          <p className="mt-1 text-[11px] text-slate-600">{round.gross} gross shots{round.bonusPoints > 0 ? ` · +${round.bonusPoints} bonus pts` : ""}</p>
+          <p className="mt-1 text-[11px] text-slate-600">{round.gross} gross shots{!hidePoints && round.bonusPoints > 0 ? ` · +${round.bonusPoints} bonus pts` : ""}</p>
         </div>
         <div className="shrink-0 rounded-lg bg-green-800 px-2.5 py-1.5 text-center text-white">
-          <p className="text-lg font-black leading-none tabular-nums">{round.scorePoints + round.bonusPoints}</p>
+          <p className="text-lg font-black leading-none tabular-nums">{hidePoints ? <HiddenPoints/> : round.scorePoints + round.bonusPoints}</p>
           <p className="mt-0.5 text-[9px] font-bold uppercase tracking-wide">Points</p>
         </div>
       </div>
       <div className="space-y-2 p-2">
-        {[round.holes.slice(0,9),round.holes.slice(9)].map((holes,index) => <NineScorecard key={index} holes={holes} index={index}/>)}
+        {[round.holes.slice(0,9),round.holes.slice(9)].map((holes,index) => <NineScorecard key={index} holes={holes} index={index} hidePoints={hidePoints}/>)}
         {round.holes.some(h=>h.gross !== null && h.gross > 0 && h.par > 0) && <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 py-1 text-[10px] font-semibold text-slate-600" aria-label="Gross score colour key">
           <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-700"/>Eagle+</span>
           <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-100 border border-emerald-300"/>Birdie</span>

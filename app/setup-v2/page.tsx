@@ -684,13 +684,14 @@ await loadSavedTournaments();
   async function handleFinaleSettings(tournament: any, patch: Parameters<typeof updateTournamentFinale>[1]) {
     if (tournament.finale_revealed_at || finaleBusySlug) return;
     if (patch.finale_enabled === false && tournament.finale_enabled && !window.confirm("Turn off the scoreboard freeze? Any hidden scores will become visible.")) return;
+    if (patch.finale_blur_points === false && tournament.finale_blur_points && !window.confirm("Show frozen point totals again? Final holes will stay hidden.")) return;
     setFinaleBusySlug(tournament.slug);
     setFinaleReview(null);
     setFinaleNotice(null);
     try {
       const saved = await updateTournamentFinale(tournament.slug, patch);
       setSavedTournaments((current) => current.map((item) => item.slug === tournament.slug ? {...item, ...saved} : item));
-      setFinaleNotice({slug:tournament.slug, text: saved.finale_enabled ? "Scoreboard freeze saved. Players can still enter scores." : "Scoreboard freeze off. Winners celebration remains available."});
+      setFinaleNotice({slug:tournament.slug, text: saved.finale_enabled ? `Saved · freeze before hole ${19 - finaleHideHoles(saved)} · frozen points ${saved.finale_blur_points ? "hidden" : "visible"}.` : "Scoreboard freeze off. Winners celebration remains available."});
     } catch (error: any) {
       setFinaleNotice({slug:tournament.slug, error:true, text: error?.message ?? "Could not save freeze settings."});
     } finally { setFinaleBusySlug(""); }
@@ -1058,20 +1059,33 @@ async function handleResetTournament(tournament: any) {
 </div>
 
 <section aria-label="Scoreboard freeze and winners celebration" className="mt-2 rounded-xl border border-emerald-800 bg-green-950 p-3 text-white">
-  <div className="flex items-center justify-between gap-2">
-    <div className="min-w-0">
-      <h3 className="text-sm font-black text-amber-200">Freeze scoreboard</h3>
-      <p className="mt-0.5 text-[11px] leading-snug text-emerald-100">Optional · score entry stays open</p>
-    </div>
-    <button type="button" role="switch" aria-label="Freeze scoreboard" aria-checked={Boolean(tournament.finale_enabled)} disabled={Boolean(finaleBusySlug) || Boolean(tournament.finale_revealed_at)} onClick={() => handleFinaleSettings(tournament, { finale_enabled: !tournament.finale_enabled })} className="flex shrink-0 items-center gap-2 rounded-full px-1 py-1 disabled:opacity-60">
-      <span className="text-xs font-black text-white">{tournament.finale_enabled ? "ON" : "OFF"}</span>
-      <span className={`relative inline-block h-7 w-12 rounded-full border transition-colors ${tournament.finale_enabled ? "border-emerald-300 bg-emerald-500" : "border-white/40 bg-slate-600"}`}><span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${tournament.finale_enabled ? "translate-x-5" : "translate-x-0"}`} /></span>
-    </button>
+  <div className="mb-2 flex items-center justify-between gap-2">
+    <h3 className="text-sm font-black text-amber-200">🏁 Finale settings</h3>
+    <span className="rounded-full bg-white/10 px-2 py-1 text-[10px] font-bold text-emerald-100">{tournament.finale_revealed_at ? "Revealed" : finaleBusySlug === tournament.slug ? "Saving…" : finaleNotice?.slug === tournament.slug && finaleNotice.error ? "Check settings" : "Auto-save"}</span>
   </div>
-  {tournament.finale_enabled && !tournament.finale_revealed_at && <label className="mt-2 flex items-center justify-between gap-2 text-xs font-bold text-emerald-100">Freeze before
-    <select aria-label="Freeze before hole" value={finaleHideHoles(tournament)} disabled={Boolean(finaleBusySlug)} onChange={(e) => handleFinaleSettings(tournament, { finale_hide_holes: Number(e.target.value) })} className="min-w-0 rounded-lg border border-emerald-700 bg-white p-2 text-xs font-bold text-green-950">
-      <option value={3}>Hole 16 · last 3</option><option value={2}>Hole 17 · last 2</option><option value={1}>Hole 18 · last 1</option>
-    </select></label>}
+  <div className="rounded-xl bg-white/10 px-3">
+    {([
+      {key:"finale_enabled", label:"Freeze scoreboard", description:"Scoring stays open for everyone.", checked:Boolean(tournament.finale_enabled)},
+      {key:"finale_blur_points", label:"Blur frozen points", description:"Hide the total when a player or pair freezes.", checked:Boolean(tournament.finale_blur_points)}
+    ] as const).map((setting) => {
+      const disabled = Boolean(finaleBusySlug) || Boolean(tournament.finale_revealed_at) || (setting.key === "finale_blur_points" && !tournament.finale_enabled);
+      const checked = setting.checked && (setting.key === "finale_enabled" || Boolean(tournament.finale_enabled));
+      return <div key={setting.key} className="flex items-center justify-between gap-2 border-b border-white/10 py-2.5 last:border-b-0">
+        <div className={disabled && !tournament.finale_revealed_at && !finaleBusySlug ? "opacity-60" : ""}><h4 className="text-sm font-bold">{setting.label}</h4><p className="mt-0.5 text-[11px] leading-snug text-emerald-100">{setting.description}</p></div>
+        <button type="button" role="switch" aria-label={setting.label} aria-checked={checked} disabled={disabled} onClick={() => handleFinaleSettings(tournament, setting.key === "finale_enabled" ? {finale_enabled: !setting.checked} : {finale_blur_points: !setting.checked})} className="flex min-h-10 shrink-0 items-center gap-2 rounded-full disabled:opacity-50">
+          <span className="text-[10px] font-black">{checked ? "ON" : "OFF"}</span>
+          <span className={`relative inline-block h-7 w-12 rounded-full border transition-colors ${checked ? "border-emerald-300 bg-emerald-500" : "border-white/40 bg-slate-600"}`}><span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-5" : "translate-x-0"}`} /></span>
+        </button>
+      </div>;
+    })}
+  </div>
+  {tournament.finale_enabled && !tournament.finale_revealed_at && <div className="mt-2 rounded-xl bg-white/10 p-2.5">
+    <p className="mb-2 text-xs font-bold text-emerald-100">Freeze before hole</p>
+    <div role="group" aria-label="Freeze before hole" className="grid grid-cols-3 gap-1.5">
+      {[3,2,1].map((count) => <button key={count} type="button" aria-pressed={finaleHideHoles(tournament) === count} disabled={Boolean(finaleBusySlug)} onClick={() => handleFinaleSettings(tournament, {finale_hide_holes:count})} className={`rounded-lg border px-1 py-2 text-center disabled:opacity-60 ${finaleHideHoles(tournament) === count ? "border-emerald-300 bg-emerald-400 text-green-950" : "border-white/20 bg-white/5 text-white"}`}><span className="block text-base font-black">{19-count}</span><span className="block text-[10px] font-bold">Last {count} {count === 1 ? "hole" : "holes"}</span></button>)}
+    </div>
+    <p className="mt-2 text-[11px] text-emerald-100">After hole {18-finaleHideHoles(tournament)}, {tournament.finale_blur_points ? "points blur in red; positions stay visible." : "points stay visible but stop updating."}</p>
+  </div>}
   <div className="mt-3 border-t border-white/15 pt-3">
     <div className="flex items-start justify-between gap-2">
       <div><h3 className="text-sm font-black text-amber-200">🏆 Winners celebration</h3><p className="mt-0.5 text-[11px] text-emerald-100">Available with or without a frozen leaderboard.</p></div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
-import LeaderboardScorecard, { buildLeaderboardScorecard, type LeaderboardRoundCard } from "@/components/LeaderboardScorecard";
+import LeaderboardScorecard, { HiddenPoints, buildLeaderboardScorecard, type LeaderboardRoundCard } from "@/components/LeaderboardScorecard";
 import Link from "next/link";
 import Image from "next/image";
 import PageContainer from "@/components/PageContainer";
@@ -1786,6 +1786,7 @@ useEffect(() => {
     const card = (scorecards[key] ?? []).find(round => round.number === finalRound);
     return Boolean(card && card.holes.filter(h => h.hole <= freezeCutoff && h.gross != null).length >= freezeCutoff);
   };
+  const blurFrozenPoints = finaleLocked && Boolean(tournament?.finale_blur_points);
   const pairStatusVisible = finaleLocked && getRoundNumber(currentRound ?? {}) === finalRound;
   const activeRows = showPairs && pairStatusVisible ? roundPairStandings.map(pair => `pair:${pair.key}`) : leaderboard.map(player => `player:${player.id}`);
   const frozenCount = activeRows.filter(rowIsFrozen).length;
@@ -1830,7 +1831,7 @@ useEffect(() => {
               <div>
                 <p className="text-[9px] font-black uppercase tracking-[.2em] text-red-700">🔒 The finale</p>
                 <h2 className="mt-1 text-lg font-black">{allRowsFrozen ? "Leaderboard frozen" : "Finale freeze in progress"}</h2>
-                <p className="mt-1 text-xs font-medium">Final {finaleHideHoles(tournament)} {finaleHideHoles(tournament) === 1 ? "hole is" : "holes are"} hidden. Each score freezes at hole {freezeCutoff}; players behind can still gain points until then.</p>
+                <p className="mt-1 text-xs font-medium">Final {finaleHideHoles(tournament)} {finaleHideHoles(tournament) === 1 ? "hole is" : "holes are"} hidden. Each score freezes at hole {freezeCutoff}; players behind can still gain points until then. {blurFrozenPoints && "Frozen point totals are also hidden."}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5"><span className="rounded bg-red-100 px-2 py-1 text-[10px] font-black text-red-800">🔒 {frozenCount} frozen</span><span className="rounded bg-emerald-100 px-2 py-1 text-[10px] font-black text-green-800">● {activeRows.length - frozenCount} still live</span></div>
               </div>
               <div className="rounded-xl border border-red-300 bg-red-100 px-3 py-3 text-center">
@@ -1878,9 +1879,9 @@ useEffect(() => {
                         <AchievementIcons icons={pairIcons[pair.key] ?? []}/>
                       </div>
                     </th>
-                    <td className="py-3 pr-3 text-right"><div className={`text-lg font-black tabular-nums ${pairStatusVisible && rowIsFrozen(`pair:${pair.key}`) ? "text-red-800" : "text-green-900"}`}>{pair.points}</div>{pairStatusVisible && <FinaleRowBadge frozen={rowIsFrozen(`pair:${pair.key}`)} cutoff={freezeCutoff}/>}</td>
+                    <td className="py-3 pr-3 text-right"><div className={`text-lg font-black tabular-nums ${pairStatusVisible && rowIsFrozen(`pair:${pair.key}`) ? "text-red-800" : "text-green-900"}`}>{blurFrozenPoints && pairStatusVisible && rowIsFrozen(`pair:${pair.key}`) ? <HiddenPoints/> : pair.points}</div>{pairStatusVisible && <FinaleRowBadge frozen={rowIsFrozen(`pair:${pair.key}`)} cutoff={freezeCutoff}/>}</td>
                   </tr>
-                  {expandedRow === `pair:${pair.key}` && <tr id={`scorecard-pair-${pair.key}`}><td colSpan={3} className="border-b border-slate-200 bg-[#f7faf6] px-2 py-2"><LeaderboardScorecard rounds={scorecards[`pair:${pair.key}`] ?? []} /></td></tr>}
+                  {expandedRow === `pair:${pair.key}` && <tr id={`scorecard-pair-${pair.key}`}><td colSpan={3} className="border-b border-slate-200 bg-[#f7faf6] px-2 py-2"><LeaderboardScorecard rounds={scorecards[`pair:${pair.key}`] ?? []} hidePoints={blurFrozenPoints && pairStatusVisible && rowIsFrozen(`pair:${pair.key}`)} /></td></tr>}
                   </Fragment>
                 ))}
               </tbody>
@@ -1938,7 +1939,7 @@ useEffect(() => {
                     </div>
 
                     <p className={`mt-0.5 text-[23px] font-black leading-none tabular-nums ${finaleLocked && teamPlayers.length > 0 && teamPlayers.every(player => rowIsFrozen(`player:${player.id}`)) ? "text-red-800" : "text-green-900"}`}>
-                      {team.points}
+                      {blurFrozenPoints && teamPlayers.some(player => rowIsFrozen(`player:${player.id}`)) ? <HiddenPoints/> : team.points}
                     </p>
                     {finaleLocked && <FinaleRowBadge frozen={teamPlayers.length > 0 && teamPlayers.every(player => rowIsFrozen(`player:${player.id}`))} cutoff={freezeCutoff}/>} 
                     <p className="mt-0.5 text-[9px] font-semibold text-slate-500">
@@ -1956,7 +1957,7 @@ useEffect(() => {
                               {player.name}
                             </span>
                             <span className="shrink-0 font-black tabular-nums text-green-800">
-                              {player.points}
+                              {blurFrozenPoints && rowIsFrozen(`player:${player.id}`) ? <HiddenPoints/> : player.points}
                             </span>
                           </div>
                         ))}
@@ -2007,13 +2008,13 @@ useEffect(() => {
                         {player.movement.icon}
                       </span>
                       <span className={`text-lg font-black tabular-nums ${rowIsFrozen(`player:${player.id}`) ? "text-red-800" : "text-green-900"}`}>
-                        {player.points}
+                        {blurFrozenPoints && rowIsFrozen(`player:${player.id}`) ? <HiddenPoints/> : player.points}
                       </span>
                     </div>
                     {finaleLocked && <FinaleRowBadge frozen={rowIsFrozen(`player:${player.id}`)} cutoff={freezeCutoff}/>}
                   </td>
                 </tr>
-                {expandedRow === `player:${player.id}` && <tr id={`scorecard-player-${player.id}`}><td colSpan={3} className="border-b border-slate-200 bg-[#f7faf6] px-2 py-2"><LeaderboardScorecard rounds={scorecards[`player:${player.id}`] ?? []} /></td></tr>}
+                {expandedRow === `player:${player.id}` && <tr id={`scorecard-player-${player.id}`}><td colSpan={3} className="border-b border-slate-200 bg-[#f7faf6] px-2 py-2"><LeaderboardScorecard rounds={scorecards[`player:${player.id}`] ?? []} hidePoints={blurFrozenPoints && rowIsFrozen(`player:${player.id}`)} /></td></tr>}
                 </Fragment>
               ))}
             </tbody>

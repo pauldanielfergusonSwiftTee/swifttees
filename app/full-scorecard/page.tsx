@@ -5,7 +5,8 @@ import { getScores, getScrambleScores, getBonusWinners } from "@/lib/scores";
 import { calculateStablefordPoints } from "@/lib/stableford";
 import { supabase } from "@/lib/supabase";
 import { useActiveTournament } from "../hooks/useActiveTournament";
-import { isFinaleLocked, visibleFinaleScores, finaleFreezeAfter } from "@/lib/finale";
+import { HiddenPoints } from "@/components/LeaderboardScorecard";
+import { isFinaleLocked, visibleFinaleScores, finaleFreezeAfter, finalRoundNumber } from "@/lib/finale";
 
 function teamDot(team: string) {
   if (team === "Blue") return "bg-blue-500";
@@ -766,6 +767,7 @@ export default function LiveScorecardsPage() {
                   : getPlayerBonusPoints(row.label);
                 const totalPoints = row.pointsTotal + bonusPoints;
                 const pairBonusDetails = getPairBonusDetails(row);
+                const hidePoints = finaleLocked && Boolean(tournament.finale_blur_points) && Number(currentRound.roundNumber ?? currentRound.id) === finalRoundNumber(tournament) && row.holeScores.filter((item: any) => item.hole <= finaleFreezeAfter(tournament) && item.gross > 0).length >= finaleFreezeAfter(tournament);
 
                 return (
                   <div
@@ -794,7 +796,7 @@ export default function LiveScorecardsPage() {
 
                         <div className="mt-1 flex items-center gap-1">
                           <span className="rounded-md border border-slate-200 bg-slate-50 px-1 py-0.5 text-[8px] font-black text-slate-700">
-                            {isScramble ? row.pointsTotal : totalPoints} pts
+                            {hidePoints ? <HiddenPoints/> : `${isScramble ? row.pointsTotal : totalPoints} pts`}
                           </span>
 
                           <span className="truncate text-[8px] font-black text-slate-500">
@@ -804,7 +806,7 @@ export default function LiveScorecardsPage() {
                           </span>
                         </div>
 
-                        {isScramble && pairBonusDetails.length > 0 && (
+                        {isScramble && !hidePoints && pairBonusDetails.length > 0 && (
                           <div className="mt-1 space-y-0.5">
                             {pairBonusDetails.map((item: any) => (
                               <p
@@ -856,17 +858,17 @@ export default function LiveScorecardsPage() {
                     </div>
 
                     <div className="flex w-[72px] shrink-0 items-center justify-center border-r border-slate-200 bg-white px-1 py-2 text-base font-black text-slate-900">
-                      {row.pointsTotal}
+                      {hidePoints ? <HiddenPoints/> : row.pointsTotal}
                     </div>
 
                     {!isScramble && (
                       <div className="flex w-[58px] shrink-0 items-center justify-center border-r border-slate-200 bg-amber-50 px-1 py-2 text-base font-black text-amber-900">
-                        {bonusPoints}
+                        {hidePoints ? <HiddenPoints/> : bonusPoints}
                       </div>
                     )}
 
                     <div className="flex w-[58px] shrink-0 items-center justify-center bg-slate-900 px-1 py-2 text-lg font-black text-white">
-                      {isScramble ? row.pointsTotal : totalPoints}
+                      {hidePoints ? <HiddenPoints/> : isScramble ? row.pointsTotal : totalPoints}
                     </div>
                   </div>
                 );
