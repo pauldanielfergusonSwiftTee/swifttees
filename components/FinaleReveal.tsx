@@ -4,8 +4,11 @@ import { useEffect, useState } from "react";
 import { finalePodium, type FinaleEntry } from "@/lib/finale";
 import type { CeremonyAward, FinaleStat } from "@/lib/finale-awards";
 
+import FinaleJourney from "@/components/FinaleJourney";
+import type { JourneyBoard } from "@/lib/finale-journey";
+
 type Presentation = CeremonyAward[];
-type Frame = { kind:"countdown"; count:number; duration:number } | { kind:"teaser"|"winner"; award:CeremonyAward; duration:number } | {kind:"summary";duration:0};
+type Frame = { kind:"countdown"; count:number; duration:number } | { kind:"teaser"|"winner"; award:CeremonyAward; duration:number } | {kind:"journey"|"summary";duration:0};
 
 function makePresentation(awards:CeremonyAward[], entries:FinaleEntry[], teamEntries:FinaleEntry[]):Presentation {
   const podium = finalePodium(entries);
@@ -20,12 +23,13 @@ function makePresentation(awards:CeremonyAward[], entries:FinaleEntry[], teamEnt
   return ceremony;
 }
 
-function makeFrames(presentation:Presentation):Frame[] {
+function makeFrames(presentation:Presentation,hasJourney:boolean):Frame[] {
   const frames:Frame[] = [3,2,1].map(count=>({kind:"countdown" as const,count,duration:900}));
   for (const award of presentation) {
     const champion = award.id==="place-1";
     frames.push({kind:"teaser",award,duration:champion?3000:1800},{kind:"winner",award,duration:0});
   }
+  if(hasJourney)frames.push({kind:"journey",duration:0});
   frames.push({kind:"summary",duration:0});
   return frames;
 }
@@ -81,7 +85,7 @@ async function createWinnersGraphic(eventName:string,eventDate:string,category:s
     const details=wrapText(ctx,award.detail,575);
     return {award,names,details,height:Math.max(62,15+names.length*35+details.length*29)};
   });
-  const statColumns=stats.length>4?4:Math.max(1,stats.length);
+  const statColumns=Math.max(1,Math.min(5,stats.length));
   const statRows=Math.ceil(stats.length/statColumns);
   const headerHeight=138+titleLines.length*53+(eventDate?38:0);
   const championHeight=95+championLines.length*53;
@@ -156,13 +160,14 @@ async function createWinnersGraphic(eventName:string,eventDate:string,category:s
   return new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
 }
 
-export default function FinaleReveal({eventName, eventDate="", entries, standingsEntries, awards=[], stats=[], category, teamEntries, onComplete, onReplay}: {
+export default function FinaleReveal({eventName, eventDate="", entries, standingsEntries, awards=[], stats=[], journey=[], category, teamEntries, onComplete, onReplay}: {
   eventName:string;
   eventDate?:string;
   entries:FinaleEntry[];
   standingsEntries?:FinaleEntry[];
   awards?:CeremonyAward[];
   stats?:FinaleStat[];
+  journey?:JourneyBoard[];
   category:string;
   teamEntries?:FinaleEntry[];
   onComplete:()=>void;
@@ -171,10 +176,11 @@ export default function FinaleReveal({eventName, eventDate="", entries, standing
   const [presentation,setPresentation]=useState<Presentation>(()=>makePresentation(awards,entries,teamEntries??[]));
   const [finalEntries,setFinalEntries]=useState<FinaleEntry[]>(()=>[...(standingsEntries??entries)]);
   const [finalStats,setFinalStats]=useState<FinaleStat[]>(()=>[...stats]);
+  const [finalJourney,setFinalJourney]=useState<JourneyBoard[]>(()=>journey);
   const [frameIndex,setFrameIndex]=useState(0);
   const [graphic,setGraphic]=useState<Blob|null>(null);
   const [shareMessage,setShareMessage]=useState("");
-  const frames=makeFrames(presentation);
+  const frames=makeFrames(presentation,finalJourney.length>0);
   const frame=frames[Math.min(frameIndex,frames.length-1)];
   const finished=frame.kind==="summary";
   const champion=presentation.find(a=>a.id==="place-1");
@@ -184,9 +190,9 @@ export default function FinaleReveal({eventName, eventDate="", entries, standing
   useEffect(()=>{
     if(finished){onComplete();return;}
     // Hold every result until the viewer chooses to continue. Only countdowns and teasers advance themselves.
-    if(frame.kind==="winner")return;
+    if(frame.kind==="winner"||frame.kind==="journey")return;
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-      const nextWinner=frames.findIndex((f,i)=>i>frameIndex&&f.kind==="winner");
+      const nextWinner=frames.findIndex((f,i)=>i>frameIndex&&(f.kind==="winner"||f.kind==="journey"));
       setFrameIndex(nextWinner>=0?nextWinner:frames.length-1);return;
     }
     const timer=window.setTimeout(()=>setFrameIndex(i=>i+1),frame.duration);
@@ -201,7 +207,7 @@ export default function FinaleReveal({eventName, eventDate="", entries, standing
   },[finished,eventName,eventDate,category,presentation,finalEntries,finalStats]);
 
   function replay(){
-    onReplay();setPresentation(makePresentation(awards,entries,teamEntries??[]));setFinalEntries([...(standingsEntries??entries)]);setFinalStats([...stats]);setGraphic(null);setShareMessage("");setFrameIndex(0);
+    onReplay();setPresentation(makePresentation(awards,entries,teamEntries??[]));setFinalEntries([...(standingsEntries??entries)]);setFinalStats([...stats]);setFinalJourney(journey);setGraphic(null);setShareMessage("");setFrameIndex(0);
   }
   function saveGraphic(){
     if(!graphic)return;
@@ -239,7 +245,7 @@ export default function FinaleReveal({eventName, eventDate="", entries, standing
       <h2 className="mt-2 text-xl font-black tracking-tight">{eventName}</h2>
       {eventDate && <p className="mt-1 text-sm font-bold text-[#f4d785]">{eventDate}</p>}
       <p className="mt-1 text-xs font-semibold text-emerald-100/70">{category}</p>
-      {!finished && <div className="mt-4 flex gap-1" aria-label={awardIndex ? `Award ${awardIndex} of ${presentation.length}` : "Ceremony starting"}>
+      {!finished && frame.kind!=="journey" && <div className="mt-4 flex gap-1" aria-label={awardIndex ? `Award ${awardIndex} of ${presentation.length}` : "Ceremony starting"}>
         {presentation.map((award,i)=><span key={award.id} className={`h-1 flex-1 rounded-full ${i<awardIndex?"bg-[#f4d785]":"bg-white/15"}`}/>)}
       </div>}
       <div aria-live="polite" className="relative mt-3">
@@ -264,6 +270,7 @@ export default function FinaleReveal({eventName, eventDate="", entries, standing
             <p className={`mt-3 font-bold text-[#f4d785] ${frame.award.id.startsWith("place-")?"text-3xl":"text-sm"}`}>{frame.award.detail}</p>
           </div>
         </div>}
+        {frame.kind==="journey" && <FinaleJourney boards={finalJourney}/>}
         {finished && <div className="finale-rise space-y-2">
           {champion && <div className="rounded-xl border border-[#f4d785] bg-gradient-to-b from-[#31533a] to-[#102f25] px-3 py-3">
             <p className="text-[10px] font-black uppercase tracking-wider text-[#f4d785]">🏆 {champion.title}</p>
@@ -285,17 +292,18 @@ export default function FinaleReveal({eventName, eventDate="", entries, standing
           </div>}
           {finalStats.length>0 && <div className="rounded-xl border border-white/15 bg-white/5 p-2">
             <h3 className="mb-1.5 text-left text-xs font-black uppercase tracking-wide text-[#f4d785]">Event highlights</h3>
-            <div className="grid grid-cols-3 gap-1 sm:grid-cols-4">{finalStats.map(stat=><div key={stat.label} className="rounded-lg bg-white/5 px-1 py-1.5"><p className="text-lg font-black leading-none text-[#f4d785]">{stat.icon && <span className="mr-1 text-xs">{stat.icon}</span>}{stat.count}</p><p className="mt-0.5 text-[10px] font-semibold text-emerald-100/80">{stat.label}</p></div>)}</div>
+            <div className="grid gap-0.5 sm:gap-1" style={{gridTemplateColumns:`repeat(${Math.min(5,finalStats.length)},minmax(0,1fr))`}}>{finalStats.map(stat=><div key={stat.label} className="min-w-0 rounded-md bg-white/5 px-0.5 py-1.5"><p className="flex flex-wrap items-center justify-center gap-0.5 text-base font-black leading-none text-[#f4d785]">{stat.icon && <span className="text-[10px]">{stat.icon}</span>}{stat.count}</p><p className="mt-1 text-[9px] font-semibold leading-tight text-emerald-100/80 sm:text-[10px]">{stat.label}</p></div>)}</div>
           </div>}
           <div className="mt-4 grid gap-2">
             <button type="button" disabled={!graphic} onClick={shareGraphic} className="rounded-xl bg-[#f4d785] px-4 py-3 text-sm font-black text-green-950 disabled:opacity-50">Share winners graphic</button>
             <div className="grid grid-cols-2 gap-2"><button type="button" disabled={!graphic} onClick={saveGraphic} className="rounded-xl border border-white/25 px-3 py-2.5 text-xs font-bold disabled:opacity-50">Save graphic</button><button type="button" onClick={replay} className="rounded-xl border border-white/25 px-3 py-2.5 text-xs font-bold">Replay ceremony</button></div>
+            {finalJourney.length>0 && <button type="button" onClick={()=>{onReplay();setFrameIndex(frames.findIndex(f=>f.kind==="journey"));}} className="rounded-xl border border-white/25 px-3 py-2.5 text-xs font-bold">Watch leaderboard journey</button>}
             {shareMessage && <p role="status" className="text-xs text-emerald-100">{shareMessage}</p>}
           </div>
         </div>}
       </div>
       {!finished && <div className="mt-4 space-y-2">
-        {frame.kind==="winner" && <button type="button" className="w-full rounded-xl bg-[#f4d785] px-4 py-3 text-sm font-black text-green-950 shadow-md" onClick={()=>setFrameIndex(i=>Math.min(i+1,frames.length-1))}>{frameIndex===frames.length-2?"View final results →":"Next award →"}</button>}
+        {(frame.kind==="winner"||frame.kind==="journey") && <button type="button" className="w-full rounded-xl bg-[#f4d785] px-4 py-3 text-sm font-black text-green-950 shadow-md" onClick={()=>setFrameIndex(i=>Math.min(i+1,frames.length-1))}>{frames[frameIndex+1]?.kind==="journey"?"Watch leaderboard journey →":frameIndex===frames.length-2?"View final results →":"Next award →"}</button>}
         <button type="button" className="rounded-full px-3 py-2 text-xs font-bold text-emerald-100/80" onClick={()=>setFrameIndex(frames.length-1)}>Skip to results</button>
       </div>}
     </div>
