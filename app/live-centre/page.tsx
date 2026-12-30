@@ -8,7 +8,7 @@ import PageContainer from "@/components/PageContainer";
 import { getPlayers } from "@/lib/players";
 import { buildRoundPairStandings, type RoundPairStanding } from "@/lib/roundPairStandings";
 import FinaleReveal from "@/components/FinaleReveal";
-import { finaleFreezeAfter, finaleHideHoles, isFinaleLocked, visibleFinaleScores } from "@/lib/finale";
+import { finaleFreezeAfter, finaleHideHoles, finalRoundNumber, isFinaleLocked, visibleFinaleScores } from "@/lib/finale";
 import { useActiveTournament } from "../hooks/useActiveTournament";
 import {
   getScores,
@@ -262,6 +262,10 @@ function AchievementIcons({icons}:{icons: string[]}) {
   all.forEach(icon => { counts[icon] = (counts[icon] ?? 0) + 1; });
   const grouped = Object.entries(counts).map(([icon,count]) => `${count}${icon}`).join(" ");
   return <span className="text-xs tracking-normal text-green-950" title="Achievements">{all.length >= 9 ? grouped : all.join("")}</span>;
+}
+
+function FinaleRowBadge({frozen, cutoff}:{frozen:boolean;cutoff:number}) {
+  return frozen ? <span title={`Points frozen through hole ${cutoff}; final scores hidden`} className="mt-1 inline-flex items-center whitespace-nowrap rounded bg-red-100 px-1.5 py-0.5 text-[9px] font-black uppercase leading-tight text-red-800">🔒 Frozen</span> : <span title={`Scores still update through hole ${cutoff}`} className="mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-black uppercase leading-tight text-green-800"><span className="h-1.5 w-1.5 rounded-full bg-green-600" aria-hidden="true"/>Live</span>;
 }
 
 function normaliseBonusType(type: string) {
@@ -1775,6 +1779,17 @@ useEffect(() => {
   const finaleReady = finaleRevealed && finaleDataKey === revealKey;
   const pairFinale = tournament?.rounds?.length === 1 && isPairRound;
   const finaleEntries = pairFinale ? roundPairStandings.map((pair) => ({name: pair.label, points: pair.points})) : leaderboard.map((player) => ({name: player.name, points: player.points}));
+  const freezeCutoff = finaleFreezeAfter(tournament);
+  const finalRound = finalRoundNumber(tournament);
+  const rowIsFrozen = (key: string) => {
+    if (!finaleLocked) return false;
+    const card = (scorecards[key] ?? []).find(round => round.number === finalRound);
+    return Boolean(card && card.holes.filter(h => h.hole <= freezeCutoff && h.gross != null).length >= freezeCutoff);
+  };
+  const pairStatusVisible = finaleLocked && getRoundNumber(currentRound ?? {}) === finalRound;
+  const activeRows = showPairs && pairStatusVisible ? roundPairStandings.map(pair => `pair:${pair.key}`) : leaderboard.map(player => `player:${player.id}`);
+  const frozenCount = activeRows.filter(rowIsFrozen).length;
+  const allRowsFrozen = activeRows.length > 0 && frozenCount === activeRows.length;
   const toggleExpanded = (key: string) => setExpandedRow((current) => current === key ? null : key);
   const completeReveal = useCallback(() => setRevealCompleteKey(revealKey), [revealKey]);
   const replayReveal = useCallback(() => setRevealCompleteKey(""), []);
@@ -1803,8 +1818,8 @@ useEffect(() => {
   </p>
 )}
           <p className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-semibold text-green-800">
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-green-600" />
-            {loading ? "Loading tournament…" : finaleLocked ? "Standings frozen" : finaleRevealed ? "Final results" : "Live leaderboard"}
+            <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${finaleLocked ? "bg-red-600" : "bg-green-600"}`} />
+            {loading ? "Loading tournament…" : finaleLocked ? allRowsFrozen ? "Standings frozen" : "Finale in progress" : finaleRevealed ? "Final results" : "Live leaderboard"}
             {lastUpdatedAt && <span className="font-normal text-slate-500"> · Updated {lastUpdatedAt}</span>}
           </p>
         </header>
@@ -1814,8 +1829,9 @@ useEffect(() => {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[9px] font-black uppercase tracking-[.2em] text-red-700">🔒 The finale</p>
-                <h2 className="mt-1 text-lg font-black">Leaderboard frozen</h2>
-                <p className="mt-1 text-xs font-medium">Standings through hole {finaleFreezeAfter(tournament)}. Final {finaleHideHoles(tournament)} {finaleHideHoles(tournament) === 1 ? "hole" : "holes"} are locked.</p>
+                <h2 className="mt-1 text-lg font-black">{allRowsFrozen ? "Leaderboard frozen" : "Finale freeze in progress"}</h2>
+                <p className="mt-1 text-xs font-medium">Final {finaleHideHoles(tournament)} {finaleHideHoles(tournament) === 1 ? "hole is" : "holes are"} hidden. Each score freezes at hole {freezeCutoff}; players behind can still gain points until then.</p>
+                <div className="mt-2 flex flex-wrap gap-1.5"><span className="rounded bg-red-100 px-2 py-1 text-[10px] font-black text-red-800">🔒 {frozenCount} frozen</span><span className="rounded bg-emerald-100 px-2 py-1 text-[10px] font-black text-green-800">● {activeRows.length - frozenCount} still live</span></div>
               </div>
               <div className="rounded-xl border border-red-300 bg-red-100 px-3 py-3 text-center">
                 <p aria-hidden="true" className="select-none text-lg font-black tracking-widest text-red-700 blur-[3px]">•••</p>
@@ -1845,7 +1861,7 @@ useEffect(() => {
                 <tr>
                   <th scope="col" className="w-10 py-2 text-center">#</th>
                   <th scope="col" className="py-2">Pair</th>
-                  <th scope="col" className="w-[62px] py-2 pr-4 text-right">Points</th>
+                  <th scope="col" className={`${finaleLocked ? "w-[80px]" : "w-[62px]"} py-2 pr-3 text-right`}>Points</th>
                 </tr>
               </thead>
               <tbody>
@@ -1862,7 +1878,7 @@ useEffect(() => {
                         <AchievementIcons icons={pairIcons[pair.key] ?? []}/>
                       </div>
                     </th>
-                    <td className="py-3 pr-4 text-right text-lg font-black tabular-nums text-green-900">{pair.points}{finaleLocked && <span className="block text-[9px] font-black text-red-700" aria-label="Final score hidden">🔒 <span aria-hidden="true" className="inline-block select-none blur-[2px]">•••</span></span>}</td>
+                    <td className="py-3 pr-3 text-right"><div className={`text-lg font-black tabular-nums ${pairStatusVisible && rowIsFrozen(`pair:${pair.key}`) ? "text-red-800" : "text-green-900"}`}>{pair.points}</div>{pairStatusVisible && <FinaleRowBadge frozen={rowIsFrozen(`pair:${pair.key}`)} cutoff={freezeCutoff}/>}</td>
                   </tr>
                   {expandedRow === `pair:${pair.key}` && <tr id={`scorecard-pair-${pair.key}`}><td colSpan={3} className="border-b border-slate-200 bg-[#f7faf6] px-2 py-2"><LeaderboardScorecard rounds={scorecards[`pair:${pair.key}`] ?? []} /></td></tr>}
                   </Fragment>
@@ -1921,10 +1937,10 @@ useEffect(() => {
                       </p>
                     </div>
 
-                    <p className="mt-0.5 text-[23px] font-black leading-none tabular-nums text-green-900">
+                    <p className={`mt-0.5 text-[23px] font-black leading-none tabular-nums ${finaleLocked && teamPlayers.length > 0 && teamPlayers.every(player => rowIsFrozen(`player:${player.id}`)) ? "text-red-800" : "text-green-900"}`}>
                       {team.points}
                     </p>
-                    {finaleLocked && <p className="text-[9px] font-black text-red-700" aria-label="Final score hidden">🔒 <span aria-hidden="true" className="inline-block select-none blur-[2px]">•••</span></p>}
+                    {finaleLocked && <FinaleRowBadge frozen={teamPlayers.length > 0 && teamPlayers.every(player => rowIsFrozen(`player:${player.id}`))} cutoff={freezeCutoff}/>} 
                     <p className="mt-0.5 text-[9px] font-semibold text-slate-500">
                       {progressText(team.through)}
                     </p>
@@ -1962,7 +1978,7 @@ useEffect(() => {
               <tr>
                 <th scope="col" className="w-10 py-2 text-center">#</th>
                 <th scope="col" className="py-2">Player</th>
-                <th scope="col" className="w-[62px] py-2 pr-4 text-right">Points</th>
+                <th scope="col" className={`${finaleLocked ? "w-[80px]" : "w-[62px]"} py-2 pr-3 text-right`}>Points</th>
               </tr>
             </thead>
             <tbody>
@@ -1981,7 +1997,7 @@ useEffect(() => {
                       <AchievementIcons icons={[...(player.scoreIcons ?? []), ...(player.bonusIcons ?? [])]} />
                     </div>
                   </th>
-                  <td className="py-2 pr-4 text-right">
+                  <td className="py-2 pr-3 text-right">
                     <div className="flex items-center justify-end gap-1.5">
                       <span
                         title={player.movement.text}
@@ -1990,11 +2006,11 @@ useEffect(() => {
                       >
                         {player.movement.icon}
                       </span>
-                      <span className="text-lg font-black tabular-nums text-green-900">
+                      <span className={`text-lg font-black tabular-nums ${rowIsFrozen(`player:${player.id}`) ? "text-red-800" : "text-green-900"}`}>
                         {player.points}
-                        {finaleLocked && <span className="block text-[9px] font-black text-red-700" aria-label="Final score hidden">🔒 <span aria-hidden="true" className="inline-block select-none blur-[2px]">•••</span></span>}
                       </span>
                     </div>
+                    {finaleLocked && <FinaleRowBadge frozen={rowIsFrozen(`player:${player.id}`)} cutoff={freezeCutoff}/>}
                   </td>
                 </tr>
                 {expandedRow === `player:${player.id}` && <tr id={`scorecard-player-${player.id}`}><td colSpan={3} className="border-b border-slate-200 bg-[#f7faf6] px-2 py-2"><LeaderboardScorecard rounds={scorecards[`player:${player.id}`] ?? []} /></td></tr>}
