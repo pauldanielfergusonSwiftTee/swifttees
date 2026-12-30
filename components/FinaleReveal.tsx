@@ -179,6 +179,8 @@ export default function FinaleReveal({eventName, eventDate="", entries, standing
   const [finalJourney,setFinalJourney]=useState<JourneyBoard[]>(()=>journey);
   const [frameIndex,setFrameIndex]=useState(0);
   const [graphic,setGraphic]=useState<Blob|null>(null);
+  const [graphicUrl,setGraphicUrl]=useState("");
+  const [previewOpen,setPreviewOpen]=useState(false);
   const [shareMessage,setShareMessage]=useState("");
   const frames=makeFrames(presentation,finalJourney.length>0);
   const frame=frames[Math.min(frameIndex,frames.length-1)];
@@ -206,24 +208,66 @@ export default function FinaleReveal({eventName, eventDate="", entries, standing
     return ()=>{active=false;};
   },[finished,eventName,eventDate,category,presentation,finalEntries,finalStats]);
 
+  useEffect(()=>{
+    if(!graphic){setGraphicUrl("");return;}
+    const url=URL.createObjectURL(graphic);
+    setGraphicUrl(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[graphic]);
+
   function replay(){
-    onReplay();setPresentation(makePresentation(awards,entries,teamEntries??[]));setFinalEntries([...(standingsEntries??entries)]);setFinalStats([...stats]);setFinalJourney(journey);setGraphic(null);setShareMessage("");setFrameIndex(0);
+    onReplay();setPresentation(makePresentation(awards,entries,teamEntries??[]));setFinalEntries([...(standingsEntries??entries)]);setFinalStats([...stats]);setFinalJourney(journey);setGraphic(null);setPreviewOpen(false);setShareMessage("");setFrameIndex(0);
   }
-  function saveGraphic(){
+  function isAppleMobile(){
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  }
+  function showGraphicPreview(message:string){
+    setPreviewOpen(true);
+    setShareMessage(message);
+  }
+  function downloadGraphic(){
     if(!graphic)return;
     const url=URL.createObjectURL(graphic);
     const link=document.createElement("a");
     link.href=url;link.download="swift-tees-winners.png";document.body.appendChild(link);link.click();link.remove();
     window.setTimeout(()=>URL.revokeObjectURL(url),30000);
-    setShareMessage("Graphic ready to save or share.");
+    setShareMessage("Download requested. Check your Downloads folder.");
+  }
+  async function saveGraphic(){
+    if(!graphic)return;
+    if(!isAppleMobile()){downloadGraphic();return;}
+    // iOS downloads normally go to Files, not Photos. Offer the native image share
+    // sheet and leave an inline image available for the long-press fallback.
+    showGraphicPreview("Choose Save Image in the share menu, or press and hold the preview and choose Save to Photos.");
+    const file=new File([graphic],"swift-tees-winners.png",{type:"image/png"});
+    try{
+      if(navigator.share && navigator.canShare?.({files:[file]})){
+        await navigator.share({files:[file]});
+      }
+    }catch(error){
+      if(!(error instanceof DOMException && error.name==="AbortError")){
+        setShareMessage("Press and hold the image below, then choose Save to Photos or Save Image.");
+      }
+    }
   }
   async function shareGraphic(){
     if(!graphic)return;
     const file=new File([graphic],"swift-tees-winners.png",{type:"image/png"});
-    if(navigator.share && navigator.canShare?.({files:[file]})){
-      try{await navigator.share({files:[file],title:eventName+" · Swift Tees winners"});setShareMessage("Graphic shared.");}
-      catch(error){if(!(error instanceof DOMException && error.name==="AbortError")){setShareMessage("Sharing unavailable here. Use Save graphic instead.");}}
-    }else{saveGraphic();setShareMessage("Save the graphic, then attach it in your WhatsApp group.");}
+    try{
+      if(navigator.share && navigator.canShare?.({files:[file]})){
+        await navigator.share({files:[file]});
+        setShareMessage("Share menu closed.");
+        return;
+      }
+    }catch(error){
+      if(error instanceof DOMException && error.name==="AbortError")return;
+    }
+    if(isAppleMobile()){
+      showGraphicPreview("Press and hold the image to save it to Photos, then attach it in WhatsApp.");
+    }else{
+      downloadGraphic();
+      setShareMessage("Download requested. Attach the image in your WhatsApp group.");
+    }
   }
 
   return <section aria-label="Swift Tees awards ceremony" className="relative isolate mb-4 overflow-hidden rounded-3xl border border-[#bfa35e]/50 bg-[#0b2b21] px-4 py-5 text-center text-white shadow-xl">
@@ -299,6 +343,11 @@ export default function FinaleReveal({eventName, eventDate="", entries, standing
             <div className="grid grid-cols-2 gap-2"><button type="button" disabled={!graphic} onClick={saveGraphic} className="rounded-xl border border-white/25 px-3 py-2.5 text-xs font-bold disabled:opacity-50">Save graphic</button><button type="button" onClick={replay} className="rounded-xl border border-white/25 px-3 py-2.5 text-xs font-bold">Replay ceremony</button></div>
             {finalJourney.length>0 && <button type="button" onClick={()=>{onReplay();setFrameIndex(frames.findIndex(f=>f.kind==="journey"));}} className="rounded-xl border border-white/25 px-3 py-2.5 text-xs font-bold">Watch leaderboard journey</button>}
             {shareMessage && <p role="status" className="text-xs text-emerald-100">{shareMessage}</p>}
+            {previewOpen && graphicUrl && <div className="rounded-xl border border-white/20 bg-black/15 p-2">
+              <div className="mb-2 flex items-center justify-between gap-2 text-left"><p className="text-xs font-semibold">Press and hold image to save</p><button type="button" onClick={()=>setPreviewOpen(false)} className="rounded-md border border-white/20 px-2 py-1.5 text-xs font-bold">Close</button></div>
+              <img src={graphicUrl} alt={`${eventName} winners and final standings graphic`} className="mx-auto h-auto w-full rounded-md" style={{WebkitTouchCallout:"default",userSelect:"auto"}}/>
+              <a href={graphicUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block py-2 text-xs font-bold underline">Open full image</a>
+            </div>}
           </div>
         </div>}
       </div>
