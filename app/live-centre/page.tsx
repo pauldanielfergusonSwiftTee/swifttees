@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
+import LeaderboardScorecard, { buildLeaderboardScorecard, type LeaderboardRoundCard } from "@/components/LeaderboardScorecard";
 import Link from "next/link";
 import Image from "next/image";
 import PageContainer from "@/components/PageContainer";
@@ -1150,6 +1151,8 @@ EVENT_SLUG = tournament?.slug ?? "";
   const [teamStandings, setTeamStandings] = useState<TeamStanding[]>([]);
   const [roundPairStandings, setRoundPairStandings] = useState<RoundPairStanding[]>([]);
   const [finaleLocked, setFinaleLocked] = useState(false);
+  const [expandedRow, setExpandedRow] = useState<string | null>(null);
+  const [scorecards, setScorecards] = useState<Record<string, LeaderboardRoundCard[]>>({});
   const [finaleDataKey, setFinaleDataKey] = useState("");
   const [revealCompleteKey, setRevealCompleteKey] = useState("");
   const [standingsView, setStandingsView] = useState<{ key: string; view: "pairs" | "overall" } | null>(null);
@@ -1245,6 +1248,15 @@ getLiveMoments(eventSlug),
 );
 setCurrentRound(currentRoundInfo.round ?? null);
 setRoundPairStandings(buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players));
+    const nextScorecards: Record<string, LeaderboardRoundCard[]> = {};
+    const roundCutoff = (round: any) => locked && getRoundNumber(round) === Math.max(0,...tournamentSetup.rounds.map(getRoundNumber)) ? finaleFreezeAfter(tournament) : 18;
+    if (currentRoundInfo.round) {
+      for (const pair of buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players)) {
+        const [roundNumber, groupNumber, pairNumber] = pair.key.split("-").map(Number);
+        const pairRows = scrambleScores.filter((row: any) => Number(row.round_number) === roundNumber && Number(row.group_number) === groupNumber && Number(row.pair_number) === pairNumber);
+        nextScorecards[`pair:${pair.key}`] = [buildLeaderboardScorecard(currentRoundInfo.round, pairRows, [], roundCutoff(currentRoundInfo.round))];
+      }
+    }
     const stablefordScores = scores.filter(
       (score: any) => score.score_type === "stableford" && score.player_id
     );
@@ -1357,6 +1369,12 @@ const scramblePairStandings =
         }
       );
 
+      nextScorecards[`player:${player.id}`] = tournamentSetup.rounds.map((round: any) => buildLeaderboardScorecard(
+        round,
+        [...playerScores, ...playerScrambleScores].filter((row: any) => Number(row.round_number) === getRoundNumber(round)),
+        bonusWinners.filter((row: any) => Number(row.round_number) === getRoundNumber(round) && row.winner_player_name === player.name),
+        roundCutoff(round)
+      ));
       const scrambleShots = playerScrambleScores.reduce(
         (total: number, score: any) =>
           total + Number(score.gross_score ?? 0),
@@ -1622,6 +1640,7 @@ if (hasScoringActivity && finalRows.length > 0 && !(tournament.finale_revealed_a
   }
 }
 
+setScorecards(nextScorecards);
 setLeaderboard(finalRows);
 setTeamStandings(sortedTeams);
 setMoments(visibleMoments);
@@ -1660,6 +1679,8 @@ saveStoredPairStandings(
     setLeaderboard([]);
     setTeamStandings([]);
     setRoundPairStandings([]);
+    setScorecards({});
+    setExpandedRow(null);
     setFinaleDataKey("");
     setMoments([]);
 setLastUpdatedAt("");
@@ -1730,6 +1751,7 @@ useEffect(() => {
   const finaleReady = finaleRevealed && finaleDataKey === revealKey;
   const pairFinale = tournament?.rounds?.length === 1 && isPairRound;
   const finaleEntries = pairFinale ? roundPairStandings.map((pair) => ({name: pair.label, points: pair.points})) : leaderboard.map((player) => ({name: player.name, points: player.points}));
+  const toggleExpanded = (key: string) => setExpandedRow((current) => current === key ? null : key);
   const completeReveal = useCallback(() => setRevealCompleteKey(revealKey), [revealKey]);
   const replayReveal = useCallback(() => setRevealCompleteKey(""), []);
 
@@ -1792,7 +1814,7 @@ useEffect(() => {
         {!finaleAnimating && showPairs && (
           <section aria-label="Scramble pairs standings" className="mb-3 overflow-hidden rounded-2xl border border-green-950/10 bg-white shadow-sm">
             <div className="px-4 py-2.5">
-              <h2 className="text-sm font-bold text-green-950">Pairs Leaderboard</h2>
+              <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold text-green-950">Pairs Leaderboard</h2><span className="text-[10px] text-slate-500">Tap a pair to expand</span></div>
             </div>
             <table className="w-full table-fixed text-left text-sm">
               <thead className="border-y border-slate-100 text-[11px] text-slate-500">
@@ -1804,10 +1826,11 @@ useEffect(() => {
               </thead>
               <tbody>
                 {roundPairStandings.map((pair) => (
-                  <tr key={pair.key} className={`border-b border-slate-100 last:border-0 ${pair.position === 1 && pair.through > 0 ? "bg-[#eaf8e9]" : "hover:bg-[#f7faf6]"}`}>
+                  <Fragment key={pair.key}>
+                  <tr onClick={() => toggleExpanded(`pair:${pair.key}`)} className={`cursor-pointer border-b border-slate-100 last:border-0 ${pair.position === 1 && pair.through > 0 ? "bg-[#eaf8e9]" : "hover:bg-[#f7faf6]"}`}>
                     <td className="py-3 text-center text-sm font-black tabular-nums text-slate-500">{pair.position}</td>
                     <th scope="row" className="py-3 pr-1 font-semibold text-green-950">
-                      <div className="break-words">{pair.label}</div>
+                      <button type="button" aria-expanded={expandedRow === `pair:${pair.key}`} aria-controls={`scorecard-pair-${pair.key}`} onClick={(event) => {event.stopPropagation();toggleExpanded(`pair:${pair.key}`);}} className="flex w-full items-center gap-1 text-left"><span className="break-words">{pair.label}</span><span aria-hidden="true" className="shrink-0 text-[10px] text-slate-500">{expandedRow === `pair:${pair.key}` ? "▴" : "▾"}</span></button>
                       {pair.label !== pair.members && <div className="text-[10px] font-medium text-slate-500">{pair.members}</div>}
                       <div className="text-[10px] font-medium text-slate-400">
                         {pair.gross > 0 && <span className="tabular-nums">{pair.gross} shots · </span>}
@@ -1816,6 +1839,8 @@ useEffect(() => {
                     </th>
                     <td className="py-3 pr-4 text-right text-lg font-black tabular-nums text-green-900">{pair.points}{finaleLocked && <span className="block text-[9px] font-black text-red-700" aria-label="Final score hidden">🔒 <span aria-hidden="true" className="inline-block select-none blur-[2px]">•••</span></span>}</td>
                   </tr>
+                  {expandedRow === `pair:${pair.key}` && <tr id={`scorecard-pair-${pair.key}`}><td colSpan={3} className="border-b border-slate-200 bg-[#f7faf6] px-2 py-2"><LeaderboardScorecard rounds={scorecards[`pair:${pair.key}`] ?? []} /></td></tr>}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -1905,7 +1930,7 @@ useEffect(() => {
 
         {!finaleAnimating && !showPairs && (<section aria-label="Individual standings" className="mb-3 overflow-hidden rounded-2xl border border-green-950/10 bg-white shadow-sm">
           <div className="px-4 py-2.5">
-            <h2 className="text-sm font-bold text-green-950">Individual Leaderboard</h2>
+            <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold text-green-950">Individual Leaderboard</h2><span className="text-[10px] text-slate-500">Tap a player to expand</span></div>
           </div>
           <table className="w-full table-fixed text-left text-sm">
             <thead className="border-y border-slate-100 text-[11px] text-slate-500">
@@ -1917,10 +1942,11 @@ useEffect(() => {
             </thead>
             <tbody>
               {leaderboard.map((player) => (
-                <tr key={player.id} className={`border-b border-slate-100 last:border-0 ${player.pos === 1 ? "bg-[#eaf8e9]" : "hover:bg-[#f7faf6]"}`}>
+                <Fragment key={player.id}>
+                <tr onClick={() => toggleExpanded(`player:${player.id}`)} className={`cursor-pointer border-b border-slate-100 last:border-0 ${player.pos === 1 ? "bg-[#eaf8e9]" : "hover:bg-[#f7faf6]"}`}>
                   <td className="py-2 text-center text-sm font-black tabular-nums text-slate-500">{player.pos}</td>
                   <th scope="row" className="py-2 pr-1 font-semibold text-green-950">
-                    <div className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${teamDot(player.team)}`} /><span className="break-words">{player.name}</span></div>
+                    <button type="button" aria-expanded={expandedRow === `player:${player.id}`} aria-controls={`scorecard-player-${player.id}`} onClick={(event) => {event.stopPropagation();toggleExpanded(`player:${player.id}`);}} className="flex w-full items-center gap-1.5 text-left"><span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${teamDot(player.team)}`} /><span className="break-words">{player.name}</span><span aria-hidden="true" className="shrink-0 text-[10px] text-slate-500">{expandedRow === `player:${player.id}` ? "▴" : "▾"}</span></button>
                     <div className="flex min-h-[14px] flex-wrap items-center gap-1.5 pl-3.5 text-[10px] font-medium text-slate-400">
                       {player.totalShots > 0 && (
                         <span className="tabular-nums">{player.totalShots}</span>
@@ -1957,6 +1983,8 @@ useEffect(() => {
                     </div>
                   </td>
                 </tr>
+                {expandedRow === `player:${player.id}` && <tr id={`scorecard-player-${player.id}`}><td colSpan={3} className="border-b border-slate-200 bg-[#f7faf6] px-2 py-2"><LeaderboardScorecard rounds={scorecards[`player:${player.id}`] ?? []} /></td></tr>}
+                </Fragment>
               ))}
             </tbody>
           </table>
