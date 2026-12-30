@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COURSES, getCourseById } from "../../lib/courses";
+import { COURSES, type CourseDefinition } from "../../lib/courses";
+import CourseImporter from "@/components/CourseImporter";
 import { getPlayers } from "../../lib/players";
 import {
   saveTournamentV2,
@@ -39,6 +40,7 @@ type RoundSetup = {
   roundNumber: number;
   date: string;
   courseId: string;
+  courseSnapshot?: CourseDefinition;
   format: RoundFormat;
   groupCount: number;
   teeTimes: string[];
@@ -49,6 +51,8 @@ type RoundSetup = {
   longestDriveHoles: number[];
   nearestPinHoles: number[];
 };
+
+function courseSnapshotOption(round:RoundSetup,options:CourseDefinition[]){return round.courseSnapshot&&!options.some(c=>c.id===round.courseSnapshot?.id)?[...options,round.courseSnapshot]:options;}
 
 function createSlug(value: string) {
   return value
@@ -108,6 +112,9 @@ function formatRoundDate(dateValue: string) {
   });
 }
 export default function SetupV2Page() {
+  const [libraryCourses,setLibraryCourses]=useState<CourseDefinition[]>([]);
+  const courseOptions=[...COURSES,...libraryCourses];
+  const resolveCourse=(round:RoundSetup)=>round.courseSnapshot?.id===round.courseId?round.courseSnapshot:courseOptions.find(c=>c.id===round.courseId);
   const [players, setPlayers] = useState<Player[]>([]);
   const [eventName, setEventName] = useState("");
   const [editingSlug, setEditingSlug] = useState("");
@@ -243,7 +250,7 @@ function getFinalPairHandicap(pair: PairSetup) {
 scrambleHandicap: handicaps[player.id]?.stableford || 0,
       })),
       rounds: rounds.map((round) => {
-        const course = getCourseById(round.courseId);
+        const course = resolveCourse(round);
 
         const buildPlayerObject = (playerId: string | number) => {
   const player = getPlayer(playerId);
@@ -380,6 +387,12 @@ const groups = useGroups
           par: course?.par,
           yards: course?.yards,
           holes: course?.holes ?? [],
+          courseTee:course?.teeName,
+          courseTeeGroup:course?.teeGroup,
+          courseRating:course?.courseRating,
+          slopeRating:course?.slopeRating,
+          courseClub:course?.club,
+          courseSource:course?.source,
           groups,
           bonusHoles: [
             ...round.longestDriveHoles.map((hole) => ({
@@ -406,6 +419,7 @@ const groups = useGroups
     playerTeams,
     handicaps,
     rounds,
+    libraryCourses,
     players,
 useGroups,
   livePushesEnabled,
@@ -642,6 +656,7 @@ function handleNewTournament() {
         return;
       }
 
+      if(rounds.some(round=>!resolveCourse(round)?.holes?.length)){setSaveMessage("❌ Select a valid course for each round.");return;}
       if (selectedPlayerIds.length === 0) {
         setSaveMessage("❌ Select at least one player.");
         return;
@@ -787,6 +802,7 @@ setUseGroups(Boolean(tournament.useGroups ?? hasRealGroups));
   roundNumber: round.roundNumber ?? round.id ?? index + 1,
   date: round.date ?? round.roundDate ?? round.round_date ?? "",
   courseId: round.courseId,
+  courseSnapshot: Array.isArray(round.holes)&&round.holes.length?{id:round.courseId,name:round.courseName??round.course??"Course",shortName:round.course??round.courseName??"Course",club:round.courseClub??round.courseName??round.course??"Course",par:round.par??0,yards:round.yards??0,holes:round.holes,teeName:round.courseTee,teeGroup:round.courseTeeGroup,courseRating:round.courseRating,slopeRating:round.slopeRating,source:round.courseSource}:undefined,
   format:
             round.format === "scramblePairs" || round.format === "scramble"
               ? "scramble"
@@ -1343,7 +1359,7 @@ async function handleResetTournament(tournament: any) {
 
 
         {rounds.map((round) => {
-          const course = getCourseById(round.courseId);
+          const course = resolveCourse(round);
 
           return (
             <details
@@ -1391,8 +1407,8 @@ async function handleResetTournament(tournament: any) {
       </label>
       <label className="block min-w-0">
         <span className="block text-xs font-bold text-slate-600">Course</span>
-        <select aria-label={`Round ${round.roundNumber} course`} value={round.courseId} onChange={event=>updateRound(round.roundNumber,"courseId",event.target.value)} className="mt-1 block h-11 w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2 text-base font-bold text-green-950">
-          {COURSES.map(course=><option key={course.id} value={course.id}>{course.shortName??course.name}</option>)}
+        <select aria-label={`Round ${round.roundNumber} course`} value={round.courseId} onChange={event=>{const id=event.target.value;setRounds(prev=>prev.map(r=>r.roundNumber===round.roundNumber?{...r,courseId:id,courseSnapshot:undefined}:r));}} className="mt-1 block h-11 w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2 text-base font-bold text-green-950">
+          {courseSnapshotOption(round,courseOptions).map(course=><option key={course.id} value={course.id}>{course.shortName??course.name}</option>)}
         </select>
       </label>
       <label className="block min-w-0">
@@ -1401,6 +1417,7 @@ async function handleResetTournament(tournament: any) {
       </label>
     </div>
 
+              <CourseImporter onLibrary={setLibraryCourses} onSelect={course=>setRounds(prev=>prev.map(r=>r.roundNumber===round.roundNumber?{...r,courseId:course.id,courseSnapshot:course}:r))}/>
               {course && (
                 <p className="mt-2 rounded-lg bg-green-50 px-2.5 py-1.5 text-xs font-semibold text-green-800">{course.club} · Par {course.par} · {course.yards} yards</p>
               )}

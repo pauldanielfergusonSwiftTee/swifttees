@@ -13,6 +13,11 @@ export type CourseDefinition = {
   par: number;
   yards: number;
   holes: CourseHole[];
+  teeName?: string;
+  teeGroup?: string;
+  courseRating?: number;
+  slopeRating?: number;
+  source?: string;
 };
 
 export const COURSES: CourseDefinition[] = [
