@@ -1270,10 +1270,14 @@ const pairRowsWithIcons: (RoundPairStanding & {achievementIcons?: string[]})[] =
         const card = buildLeaderboardScorecard(currentRoundInfo.round, pairRows, [], roundCutoff(currentRoundInfo.round));
         nextScorecards[`pair:${pair.key}`] = [card];
         const pairInfo = getPairInfoForScrambleScore({round_number:roundNumber,group_number:groupNumber,pair_number:pairNumber},tournamentSetup,players);
-        const names = new Set(pairInfo.playerIds.map((id:number) => players.find((player:any) => Number(player.id) === id)?.name).filter(Boolean));
+        const names = new Set<string>();
+        for (const id of pairInfo.playerIds) {
+          const name = players.find((player) => Number(player.id) === Number(id))?.name;
+          if (name) names.add(name);
+        }
         const achievements = card.holes.filter(h => !h.locked && h.gross != null).map(h => getScoreIconFromGross(h.gross ?? 0,h.par)).filter(Boolean);
         const bonusKeys = new Set<string>();
-        for (const winner of bonusWinners) {
+        for (const winner of bonusWinners as any[]) {
           if (Number(winner.round_number) !== roundNumber || !names.has(winner.winner_player_name)) continue;
           const icon = bonusIconForType(winner.bonus_type);
           const hole = Number(winner.hole_number ?? winner.hole);
