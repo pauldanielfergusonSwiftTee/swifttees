@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import LeaderboardScorecard, { HiddenPoints, buildLeaderboardScorecard, type LeaderboardRoundCard } from "@/components/LeaderboardScorecard";
 import Link from "next/link";
 import Image from "next/image";
@@ -26,6 +26,7 @@ import {
 } from "@/lib/commentary/eventBuilders";
 import { buildCommentary } from "@/lib/commentary/commentaryEngine";
 import { startLiveActivity, updateLiveActivity } from "@/lib/liveActivity";
+import { buildLiveActivityState } from "@/lib/live-activity-state";
 import type {
   CommentaryTier,
   CommentaryEventType,
@@ -1162,6 +1163,7 @@ async function saveGeneratedMoments(moments: LiveMomentRow[]) {
 export default function LiveCentrePage() {
   const { tournament, loading } = useActiveTournament(3000);
 EVENT_SLUG = tournament?.slug ?? "";
+  const activityLoadVersion=useRef(0);
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [teamStandings, setTeamStandings] = useState<TeamStanding[]>([]);
   const [roundPairStandings, setRoundPairStandings] = useState<RoundPairStanding[]>([]);
@@ -1234,6 +1236,7 @@ async function copyMoment(moment: LiveMomentRow, index: number) {
 
   const loadLeaderboard = useCallback(async () => {
     if (!tournament) return;
+    const activityVersion=++activityLoadVersion.current;
   const eventSlug = tournament.slug;
 const tournamentSetup = {
   rounds: tournament?.rounds ?? [],
@@ -1627,45 +1630,25 @@ const visibleMoments = hasScoringActivity
     )
   : [];
 
-// Sync the finished leaderboard to the iOS Live Activity.
-// This consumes finalRows only — it does not alter scoring calculations.
-if (hasScoringActivity && finalRows.length > 0 && !(tournament.finale_revealed_at && Date.now() - Date.parse(tournament.finale_revealed_at) < 60000)) {
+// Use the same cutoff-filtered standings as the website. Never send hidden
+// scores or final winners in the ActivityKit payload.
+if (tournament.finale_revealed_at || hasScoringActivity && finalRows.length > 0) {
   const activityRows = tournament.rounds?.length === 1 && isScrambleRound
-    ? buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players).map((pair) => ({name: pair.label, points: pair.points, through: pair.through}))
-    : finalRows;
-  const first = activityRows[0];
-  const second = activityRows[1];
-  const third = activityRows[2];
-
-  const roundNumber = currentRoundInfo.roundNumber;
-  const roundName = roundNumber
-  ? `Rd ${roundNumber}`
-  : "Live";
-
-  const through = Math.max(
-    ...activityRows.map((row) => Number(row.through ?? 0))
-  );
-
-  const liveActivityData = {
-    tournamentName: tournament.name ?? "Swift Tees",
-    roundName,
-
-    leaderName: first?.name ?? "",
-    leaderPoints: Number(first?.points ?? 0),
-
-    secondName: second?.name ?? "",
-    secondPoints: Number(second?.points ?? 0),
-
-    thirdName: third?.name ?? "",
-    thirdPoints: Number(third?.points ?? 0),
-
-    progress: locked ? `Frozen thru ${finaleFreezeAfter(tournament)}` : through > 0 ? `Thru ${through}` : "Starting",
-    status: locked ? "FROZEN" : "LIVE",
-  };
-
+    ? buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players).map(pair => ({key:`pair:${pair.key}`,name:pair.label,points:pair.points,through:pair.through}))
+    : finalRows.map(player=>({key:`player:${player.id}`,name:player.name,points:player.points,through:player.through}));
+  const cutoff=finaleFreezeAfter(tournament);
+  const finalRound=finalRoundNumber(tournament);
+  const liveActivityData=buildLiveActivityState({
+    tournamentName:tournament.name ?? "Swift Tees",
+    roundName:currentRoundInfo.roundNumber ? `Rd ${currentRoundInfo.roundNumber}` : "Live",
+    revealed:Boolean(tournament.finale_revealed_at), locked, blur:Boolean(tournament.finale_blur_points), cutoff,
+    rows:activityRows.map(row=>({...row,frozen:locked && Boolean(nextScorecards[row.key]?.find(card=>card.number===finalRound)?.holes.filter(h=>h.hole<=cutoff&&h.gross!==null).length===cutoff)})),
+  });
   try {
-    await startLiveActivity(liveActivityData);
-    await updateLiveActivity(liveActivityData);
+    if(activityVersion===activityLoadVersion.current){
+      await startLiveActivity(liveActivityData);
+      if(activityVersion===activityLoadVersion.current)await updateLiveActivity(liveActivityData);
+    }
   } catch (error) {
     console.error("LIVE ACTIVITY SYNC FAILED:", error);
   }

@@ -1,285 +1,146 @@
-//
-//  SwiftTeesLiveActivityLiveActivity.swift
-//  SwiftTeesLiveActivity
-//
-
 import ActivityKit
 import WidgetKit
 import SwiftUI
 
 struct SwiftTeesLiveActivityLiveActivity: Widget {
+    private let green = Color(red: 0.07, green: 0.23, blue: 0.17)
+    private let gold = Color(red: 0.96, green: 0.83, blue: 0.48)
+    private let red = Color(red: 1, green: 0.54, blue: 0.54)
+    private let destination = URL(string: "https://swifttees.co.uk/live-centre")
 
     var body: some WidgetConfiguration {
-
-        ActivityConfiguration(
-            for: SwiftTeesLiveActivityAttributes.self
-        ) { context in
-
-            // MARK: - Lock Screen / Banner
-
-            VStack(spacing: 0) {
-
-                // Compact single-line header
-                HStack(alignment: .center, spacing: 6) {
-
+        ActivityConfiguration(for: SwiftTeesLiveActivityAttributes.self) { context in
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
                     Text(context.attributes.tournamentName)
-                        .font(.headline)
-                        .fontWeight(.bold)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-
-                    Spacer(minLength: 4)
-
-                    Text("\(context.attributes.roundName) · \(context.state.progress)")
-                        .font(.caption2)
-                        .fontWeight(.medium)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(
-                                context.state.status == "LIVE"
-                                    ? Color.green
-                                    : Color.secondary
-                            )
-                            .frame(width: 6, height: 6)
-
-                        Text(context.state.status)
-                            .font(.caption2)
-                            .fontWeight(.bold)
+                        .font(.headline).bold().lineLimit(1).minimumScaleFactor(0.75)
+                    Spacer(minLength: 2)
+                    if context.state.status != "REVEAL" {
+                        Text("\(context.attributes.roundName) · \(context.state.progress)")
+                            .font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.65)
                     }
+                    statusBadge(context.state.status)
                 }
-                .padding(.bottom, 5)
-
-                // Leaderboard
-                VStack(spacing: 0) {
-
-                    leaderboardRow(
-                        position: 1,
-                        name: context.state.leaderName,
-                        points: context.state.leaderPoints,
-                        isLeader: true
-                    )
-
-                    leaderboardRow(
-                        position: 2,
-                        name: context.state.secondName,
-                        points: context.state.secondPoints
-                    )
-
-                    leaderboardRow(
-                        position: 3,
-                        name: context.state.thirdName,
-                        points: context.state.thirdPoints
-                    )
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .activityBackgroundTint(Color.black)
-            .activitySystemActionForegroundColor(Color.white)
-
-        } dynamicIsland: { context in
-
-            DynamicIsland {
-
-                // MARK: - Expanded Dynamic Island
-
-                DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("⛳")
-                            .font(.headline)
-
-                        Text("SWIFT TEES")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text("\(context.state.leaderPoints)")
-                            .font(.title2)
-                            .fontWeight(.bold)
-                            .monospacedDigit()
-
-                        Text("PTS")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                DynamicIslandExpandedRegion(.center) {
-                    VStack(spacing: 1) {
-                        Text(context.attributes.tournamentName)
-                            .font(.caption)
-                            .fontWeight(.bold)
-                            .lineLimit(1)
-
-                        Text(context.state.progress)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                DynamicIslandExpandedRegion(.bottom) {
-
-                    VStack(spacing: 0) {
-
-                        islandLeaderboardRow(
-                            position: 1,
-                            name: context.state.leaderName,
-                            points: context.state.leaderPoints,
-                            isLeader: true
-                        )
-
-                        islandLeaderboardRow(
-                            position: 2,
-                            name: context.state.secondName,
-                            points: context.state.secondPoints
-                        )
-
-                        islandLeaderboardRow(
-                            position: 3,
-                            name: context.state.thirdName,
-                            points: context.state.thirdPoints
-                        )
-
-                        HStack(spacing: 5) {
-                            Circle()
-                                .fill(
-                                    context.state.status == "LIVE"
-                                        ? Color.green
-                                        : Color.secondary
-                                )
-                                .frame(width: 6, height: 6)
-
-                            Text(context.state.status)
-                                .fontWeight(.bold)
-
-                            Spacer()
-
-                            Text(context.attributes.roundName)
-                                .lineLimit(1)
+                if context.state.status == "REVEAL" {
+                    HStack(spacing: 10) {
+                        Image(systemName: "trophy.fill").font(.title2).foregroundStyle(gold)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("The results are in!").font(.headline).bold()
+                            Text("Tap to watch the winners ceremony").font(.caption).foregroundStyle(gold)
                         }
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 5)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(gold)
+                    }
+                    .padding(.vertical, 6)
+                } else {
+                    rows(context.state, compact: false)
+                    if context.state.status == "FROZEN" {
+                        Text("Final holes hidden · Keep scoring")
+                            .font(.caption2).foregroundStyle(red)
                     }
                 }
-
-            } compactLeading: {
-
-                Text("⛳")
-                    .font(.caption)
-
-            } compactTrailing: {
-
-                HStack(spacing: 3) {
-                    Text(context.state.leaderName)
-                        .lineLimit(1)
-
-                    Text("\(context.state.leaderPoints)")
-                        .fontWeight(.bold)
-                        .monospacedDigit()
+            }
+            .padding(.horizontal, 15)
+            .padding(.vertical, 10)
+            .activityBackgroundTint(green)
+            .activitySystemActionForegroundColor(gold)
+            .widgetURL(destination)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Image(systemName: context.state.status == "REVEAL" ? "trophy.fill" : context.state.status == "FROZEN" ? "lock.fill" : "flag.fill")
+                        .foregroundStyle(context.state.status == "FROZEN" ? red : gold)
                 }
-                .font(.caption2)
-
+                DynamicIslandExpandedRegion(.trailing) {
+                    statusBadge(context.state.status)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    VStack(spacing: 2) {
+                        Text(context.attributes.tournamentName).font(.caption).bold().lineLimit(1)
+                        Text(context.state.progress).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    if context.state.status == "REVEAL" {
+                        VStack(spacing: 3) {
+                            Text("The results are in!").font(.headline).foregroundStyle(gold)
+                            Text("Tap to watch the winners ceremony").font(.caption)
+                        }.padding(.vertical, 3)
+                    } else {
+                        rows(context.state, compact: true)
+                        if context.state.status == "FROZEN" {
+                            Text("Final holes hidden · Keep scoring").font(.caption2).foregroundStyle(red)
+                        }
+                    }
+                }
+            } compactLeading: {
+                Image(systemName: context.state.status == "REVEAL" ? "trophy.fill" : context.state.status == "FROZEN" ? "lock.fill" : "flag.fill")
+                    .font(.caption).foregroundStyle(context.state.status == "FROZEN" ? red : gold)
+            } compactTrailing: {
+                if context.state.status == "REVEAL" {
+                    Text("Reveal").font(.caption2).bold().foregroundStyle(gold)
+                } else if context.state.status == "FROZEN" {
+                    Text("Frozen").font(.caption2).bold().foregroundStyle(red)
+                } else {
+                    HStack(spacing: 3) {
+                        Text(context.state.leaderName).lineLimit(1)
+                        Text(context.state.leaderPoints < 0 ? "•••" : String(context.state.leaderPoints))
+                            .bold().monospacedDigit()
+                    }.font(.caption2)
+                }
             } minimal: {
-
-                Text("⛳")
-                    .font(.caption)
-
+                Image(systemName: context.state.status == "REVEAL" ? "trophy.fill" : context.state.status == "FROZEN" ? "lock.fill" : "flag.fill")
+                    .font(.caption).foregroundStyle(context.state.status == "FROZEN" ? red : gold)
             }
-            .widgetURL(
-                URL(string: "https://swifttees.co.uk/live-centre")
-            )
+            .widgetURL(destination)
+            .keylineTint(context.state.status == "FROZEN" ? red : gold)
         }
     }
 
-    // MARK: - Lock Screen Leaderboard Row
-
     @ViewBuilder
-    private func leaderboardRow(
-        position: Int,
-        name: String,
-        points: Int,
-        isLeader: Bool = false
-    ) -> some View {
-
-        HStack(spacing: 9) {
-
-            ZStack {
-                Circle()
-                    .fill(
-                        isLeader
-                            ? Color.green.opacity(0.22)
-                            : Color.white.opacity(0.08)
-                    )
-                    .frame(width: 23, height: 23)
-
-                Text("\(position)")
-                    .font(.caption2)
-                    .fontWeight(.bold)
-            }
-
-            Text(name)
-                .font(.subheadline)
-                .fontWeight(isLeader ? .bold : .medium)
-                .lineLimit(1)
-
-            Spacer()
-
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text("\(points)")
-                    .font(.headline)
-                    .fontWeight(.bold)
-                    .monospacedDigit()
-
-                Text("pts")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
+    private func statusBadge(_ status: String) -> some View {
+        HStack(spacing: 3) {
+            Circle().fill(status == "LIVE" ? Color.green : status == "FROZEN" ? red : gold)
+                .frame(width: 6, height: 6)
+            Text(status == "REVEAL" ? "FINALE" : status)
+                .font(.caption2).bold()
+                .foregroundStyle(status == "FROZEN" ? red : status == "REVEAL" ? gold : Color.white)
         }
-        .padding(.vertical, 3)
     }
 
-    // MARK: - Dynamic Island Leaderboard Row
+    @ViewBuilder
+    private func rows(_ state: SwiftTeesLiveActivityAttributes.ContentState, compact: Bool) -> some View {
+        VStack(spacing: compact ? 2 : 4) {
+            leaderboardRow(position: 1, name: state.leaderName, points: state.leaderPoints, compact: compact)
+            leaderboardRow(position: 2, name: state.secondName, points: state.secondPoints, compact: compact)
+            leaderboardRow(position: 3, name: state.thirdName, points: state.thirdPoints, compact: compact)
+        }
+    }
 
     @ViewBuilder
-    private func islandLeaderboardRow(
-        position: Int,
-        name: String,
-        points: Int,
-        isLeader: Bool = false
-    ) -> some View {
-
-        HStack(spacing: 7) {
-
-            Text("\(position)")
-                .font(.caption2)
-                .fontWeight(.bold)
-                .foregroundStyle(isLeader ? Color.green : Color.secondary)
-                .frame(width: 12)
-
-            Text(name)
-                .font(.caption)
-                .fontWeight(isLeader ? .bold : .regular)
-                .lineLimit(1)
-
-            Spacer()
-
-            Text("\(points) pts")
-                .font(.caption)
-                .fontWeight(isLeader ? .bold : .semibold)
-                .monospacedDigit()
+    private func leaderboardRow(position: Int, name: String, points: Int, compact: Bool) -> some View {
+        if !name.isEmpty {
+            let frozen = name.hasPrefix("🔒 ") || points < 0
+            let displayName = name.hasPrefix("🔒 ") ? String(name.dropFirst(2)) : name
+            HStack(spacing: 6) {
+                Text(String(position))
+                    .font(.caption2).bold().foregroundStyle(position == 1 ? gold : Color.secondary)
+                    .frame(width: 18)
+                Text(displayName).font(compact ? .caption : .subheadline)
+                    .fontWeight(position == 1 ? .bold : .medium).lineLimit(1)
+                Spacer(minLength: 4)
+                if frozen {
+                    Image(systemName: "lock.fill").font(.caption2).foregroundStyle(red)
+                }
+                Text(points < 0 ? "•••" : "\(points) pts")
+                    .font(compact ? .caption : .subheadline).bold().monospacedDigit()
+                    .foregroundStyle(frozen ? red : Color.white)
+                    .accessibilityLabel(Text(points < 0 ? "Points hidden" : "\(points) points"))
+            }
+            .padding(.vertical, compact ? 1 : 2)
         }
-        .padding(.vertical, 2)
     }
 }
-
 
 // MARK: - Preview Data
 
