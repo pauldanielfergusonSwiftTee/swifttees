@@ -119,9 +119,8 @@ final class SwiftTeesLiveActivityManager {
         progress: String
     ) async {
 
-        guard let activity =
-            Activity<SwiftTeesLiveActivityAttributes>.activities.first
-        else {
+        let activities = Activity<SwiftTeesLiveActivityAttributes>.activities
+        guard !activities.isEmpty else {
             print("LIVE ACTIVITY END: No active activity found")
             return
         }
@@ -142,11 +141,12 @@ final class SwiftTeesLiveActivityManager {
             staleDate: nil
         )
 
-        await activity.end(
-            finalContent,
-            dismissalPolicy: .default
-        )
-
-        print("LIVE ACTIVITY ENDED: \(activity.id)")
+        for activity in activities {
+            await activity.end(
+                finalContent,
+                dismissalPolicy: .immediate
+            )
+            print("LIVE ACTIVITY ENDED: \(activity.id)")
+        }
     }
 }
