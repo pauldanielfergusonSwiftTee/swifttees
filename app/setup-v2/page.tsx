@@ -901,28 +901,14 @@ async function handleResetTournament(tournament: any) {
 }
 
   return (
-  <main className="min-h-screen bg-slate-100 text-slate-900 p-4 pb-24">
-      <div className="mx-auto max-w-4xl space-y-5">
-        <section>
-    
-
-<h1 className="text-4xl font-black text-green-950">
-  Tournament Builder
-</h1>
-
-
-          
-        </section>
-<button
-  type="button"
-  onClick={handleNewTournament}
-  className="w-full rounded-2xl border border-green-400 bg-green-100 px-4 py-3 font-black text-green-950 shadow-sm hover:bg-green-200"
->
-  + New Tournament
-</button>
-
-
- <section className="rounded-3xl border border-slate-200 bg-white shadow-sm">
+  <main className="min-h-screen bg-[#f3f5f1] text-slate-900 px-3 py-3 pb-28 sm:px-5">
+      <div className="mx-auto max-w-4xl space-y-3">
+        <header className="flex items-center justify-between gap-3 px-1">
+          <div><p className="text-[10px] font-black uppercase tracking-[.2em] text-green-700">Swift Tees</p><h1 className="text-2xl font-black tracking-tight text-green-950">Tournament setup</h1></div>
+          <button type="button" onClick={handleNewTournament} className="shrink-0 rounded-xl bg-green-800 px-3 py-2.5 text-sm font-black text-white shadow-sm">+ New</button>
+        </header>
+        {saveMessage && <p role="status" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-green-950">{saveMessage}</p>}
+ <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
   <div className="flex items-center justify-between gap-3 p-4">
     <button
       type="button"
@@ -957,7 +943,7 @@ async function handleResetTournament(tournament: any) {
   </div>
 
   {savedTournamentsOpen && (
-    <div className="border-t border-slate-200 p-4">
+    <div className="border-t border-slate-200 p-3">
 
           {isLoadingTournaments ? (
             <p className="mt-3 text-slate-400">Loading...</p>
@@ -1036,9 +1022,11 @@ async function handleResetTournament(tournament: any) {
   </div>
 </div>
 
-<section className="mt-3 rounded-xl border border-emerald-800 bg-green-950 p-3 text-white">
+<details className="mt-2 rounded-xl border border-emerald-800 bg-green-950 p-2.5 text-white">
+  <summary className="flex cursor-pointer list-none items-center justify-between gap-2"><span className="text-sm font-black text-amber-200">🏆 Finale mode</span><span className="text-xs font-bold text-emerald-100">{tournament.finale_revealed_at ? "Revealed" : tournament.finale_enabled ? `Before hole ${19 - finaleHideHoles(tournament)}` : "Off"} · Edit ▾</span></summary>
+  <div className="mt-2 border-t border-white/15 pt-2">
   <div className="flex items-center justify-between gap-2">
-    <div><h4 className="font-black text-amber-200">🏆 Finale mode</h4><p className="text-xs text-emerald-100">Freeze the public leaderboard. Scoring stays open.</p></div>
+    <p className="text-xs text-emerald-100">Freeze the public leaderboard. Scoring stays open.</p>
     <button type="button" disabled={finaleBusySlug === tournament.slug} onClick={() => handleFinaleSettings(tournament, { finale_enabled: !tournament.finale_enabled, finale_revealed_at: null })} className={`rounded-full px-3 py-2 text-xs font-black ${tournament.finale_enabled ? "bg-emerald-400 text-green-950" : "bg-white/15 text-white"}`}>{tournament.finale_enabled ? "Enabled" : "Off"}</button>
   </div>
   <label className="mt-3 block text-xs font-bold text-emerald-100">Freeze before</label>
@@ -1046,8 +1034,8 @@ async function handleResetTournament(tournament: any) {
     <option value={3}>Hole 16 · last 3 holes</option><option value={2}>Hole 17 · last 2 holes</option><option value={1}>Hole 18 · last hole</option>
   </select>
   {tournament.finale_enabled && <button type="button" disabled={!tournament.is_active || Boolean(tournament.finale_revealed_at) || finaleBusySlug === tournament.slug} onClick={() => handleFinaleReveal(tournament)} className="mt-3 w-full rounded-lg bg-amber-300 p-3 text-sm font-black text-green-950 disabled:opacity-50">{tournament.finale_revealed_at ? "✓ Winners revealed" : finaleBusySlug === tournament.slug ? "Please wait…" : "🏆 Reveal the winners"}</button>}
-</section>
-<div className="mt-3 flex flex-wrap gap-2">
+</div></details>
+<div className="mt-2 flex flex-wrap gap-1.5">
   
 
 
@@ -1099,13 +1087,12 @@ async function handleResetTournament(tournament: any) {
     </section>
 
 {showEditor && (
-  <div ref={editorRef} className="scroll-mt-4">
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+  <div ref={editorRef} className="scroll-mt-4 space-y-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
   
 
-  <h2 className="mt-1 text-2xl font-black text-green-950">
-    Event Name
-  </h2>
+  <div className="flex items-center justify-between gap-2"><h2 className="text-base font-black text-green-950">{editingSlug ? "Edit tournament" : "New tournament"}</h2><button type="button" onClick={handleSaveTournament} disabled={isSaving} className="rounded-lg bg-green-800 px-3 py-2 text-sm font-black text-white disabled:opacity-50">{isSaving ? "Saving…" : "Save"}</button></div>
+  <label className="mt-2 block text-xs font-bold text-slate-500">Event name</label>
 
 
 
@@ -1116,25 +1103,20 @@ async function handleResetTournament(tournament: any) {
       if (!editingSlug) setSaveMessage("");
     }}
     placeholder="e.g. Carden Park 2026"
-    className="mt-4 w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-green-700"
+    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-green-700"
   />
 
   
 </section>
 
-<section className={`rounded-3xl border p-5 shadow-sm ${
+<details className={`rounded-2xl border p-3 shadow-sm ${
   livePushesEnabled
     ? "border-green-200 bg-green-50"
     : "border-red-300 bg-red-50"
 }`}>
-  <div className="flex items-center justify-between gap-4">
+  <summary className="flex cursor-pointer list-none items-center justify-between gap-2"><span className="text-sm font-black text-green-950">🔔 Live notifications</span><span className="text-xs font-bold text-slate-600">{livePushesEnabled ? "On" : "Off"} · Edit ▾</span></summary>
+  <div className="mt-2 flex items-center justify-between gap-3 border-t border-slate-200 pt-2">
     <div>
-      <p className="text-xs font-black uppercase tracking-wide text-slate-500">
-        Emergency Control
-      </p>
-      <h2 className="mt-1 text-xl font-black text-green-950">
-        🔔 Automatic Live Notifications
-      </h2>
       <p className={`mt-1 text-sm font-bold ${
         livePushesEnabled ? "text-green-800" : "text-red-700"
       }`}>
@@ -1162,21 +1144,17 @@ async function handleResetTournament(tournament: any) {
       />
     </button>
   </div>
-</section>
+</details>
 
-    
-
-        <details className="group rounded-3xl border border-slate-200 bg-white shadow-sm">
-  <summary className="cursor-pointer list-none px-4 py-4">
+        <details className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
+  <summary className="cursor-pointer list-none px-3 py-3">
     <div className="flex items-center justify-between gap-3">
       <div>
         <h2 className="text-lg font-black text-green-950">
           Select Players
         </h2>
 
-        <p className="mt-1 text-sm text-slate-500">
-          {selectedPlayerIds.length} selected
-        </p>
+        <p className="mt-1 text-xs text-slate-500">{selectedPlayerIds.length} selected{selectedPlayers.length > 0 ? ` · ${selectedPlayers.map(p => p.name).join(", ")}` : ""}</p>
       </div>
 
       <span className="text-sm font-black text-green-700 group-open:hidden">
@@ -1189,12 +1167,10 @@ async function handleResetTournament(tournament: any) {
     </div>
   </summary>
 
-  <div className="border-t border-slate-200 p-4">
-    <p className="text-sm text-slate-500">
-      Select exactly who is playing this event.
-    </p>
+  <div className="border-t border-slate-200 p-3">
 
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+
+          <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-4">
             {players.map((player) => {
               const selected = selectedPlayerIds.includes(player.id);
 
@@ -1203,7 +1179,7 @@ async function handleResetTournament(tournament: any) {
                   key={player.id}
                   type="button"
                   onClick={() => togglePlayer(player.id)}
-                  className={`rounded-xl border p-3 text-left ${
+                  className={`min-h-10 rounded-lg border px-2 py-2 text-center text-sm ${
                     selected
                       ? "border-emerald-400 bg-emerald-500 text-slate-950"
                       : "border-slate-200 bg-white text-green-950"
@@ -1215,28 +1191,24 @@ async function handleResetTournament(tournament: any) {
             })}
           </div>
 
-              <p className="mt-3 text-sm text-slate-500">
-      Selected: {selectedPlayerIds.length}
-    </p>
+
   </div>
 </details>
 
       
 
-<details className="group rounded-3xl border border-slate-200 bg-white shadow-sm">
-  <summary className="cursor-pointer list-none px-4 py-4">
+<details className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
+  <summary className="cursor-pointer list-none px-3 py-3">
     <div className="flex items-center justify-between gap-3">
       <div>
-        <h2 className="text-lg font-black text-green-950">
-  Tournament Setup
-</h2>
+        <h2 className="text-base font-black text-green-950">Event format &amp; playing structure</h2>
 
         <p className="mt-1 text-sm text-slate-500">
   {roundCount} round{roundCount === 1 ? "" : "s"}
   {" • "}
   {selectedPlayers.length} players
   {" • "}
-  {teamMode === "teams" ? "Team event" : "Individual event"}
+  {teamMode === "teams" ? "Team event" : "Individual event"} · {useGroups ? "Multiple tee times" : "Single tee time"}
 </p>
       </div>
 
@@ -1250,7 +1222,7 @@ async function handleResetTournament(tournament: any) {
     </div>
   </summary>
 
-  <div className="border-t border-slate-200 p-4">
+  <div className="border-t border-slate-200 p-3">
   <div>
     <p className="text-xs font-black uppercase tracking-wide text-slate-500">
       Number of Rounds
@@ -1274,7 +1246,7 @@ async function handleResetTournament(tournament: any) {
     </div>
   </div>
 
-  <div className="mt-5 border-t border-slate-200 pt-4">
+  <div className="mt-3 border-t border-slate-200 pt-3">
     <p className="text-xs font-black uppercase tracking-wide text-slate-500">
       Event Type
     </p>
@@ -1306,7 +1278,7 @@ async function handleResetTournament(tournament: any) {
        </div>
   </div>
 
-  <div className="mt-5 border-t border-slate-200 pt-4">
+  <div className="mt-3 border-t border-slate-200 pt-3">
     <p className="text-xs font-black uppercase tracking-wide text-slate-500">
       Playing Structure
     </p>
@@ -1338,10 +1310,14 @@ async function handleResetTournament(tournament: any) {
     </div>
   </div>
 
-  <div className="mt-5 border-t border-slate-200 pt-4">
-    <p className="text-xs font-black uppercase tracking-wide text-slate-500">
-      Player Handicaps
-    </p>
+  </div>
+</details>
+<details className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
+  <summary className="cursor-pointer list-none px-3 py-3">
+    <div className="flex items-center justify-between gap-2"><div><h2 className="text-base font-black text-green-950">Handicaps &amp; teams</h2><p className="text-xs text-slate-500">{selectedPlayers.length} players · {teamMode === "teams" ? "Team event" : "Individual"}</p></div><span className="text-xs font-black text-green-700 group-open:hidden">Edit ▾</span><span className="hidden text-xs font-black text-green-700 group-open:inline">Close ▴</span></div>
+  </summary>
+  <div className="border-t border-slate-200 p-3">
+  <div>
 
     <p className="mt-1 text-sm text-slate-500">
       Enter each player&apos;s tournament handicap
@@ -1432,9 +1408,9 @@ async function handleResetTournament(tournament: any) {
           return (
             <details
   key={round.roundNumber}
-  className="group rounded-3xl border border-slate-200 bg-white shadow-sm"
+  className="group rounded-2xl border border-slate-200 bg-white shadow-sm"
 >
-  <summary className="cursor-pointer list-none px-5 py-4">
+  <summary className="cursor-pointer list-none px-3 py-3">
     <div className="flex items-center justify-between gap-3">
       <div>
         <h2 className="text-xl font-black text-green-950">
@@ -1453,7 +1429,7 @@ async function handleResetTournament(tournament: any) {
   {" • "}
   {round.format === "scramble"
     ? "Scramble Pairs"
-    : "Stableford"}
+    : "Stableford"} · {useGroups ? `${round.groupCount} tee times` : "Single tee time"}
 </p>
       </div>
 
@@ -1467,8 +1443,8 @@ async function handleResetTournament(tournament: any) {
     </div>
   </summary>
 
-  <div className="border-t border-slate-200 p-5">
-    <div className="grid gap-3 sm:grid-cols-3">
+  <div className="border-t border-slate-200 p-3">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
   <div>
     <label className="text-sm font-bold text-slate-600">
       Round Date
@@ -1484,11 +1460,11 @@ async function handleResetTournament(tournament: any) {
           event.target.value
         )
       }
-      className="mt-2 w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 font-bold text-green-950"
+      className="mt-1 min-w-0 w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm font-bold text-green-950"
     />
   </div>
 
-  <div>
+  <div className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-1">
     <label className="text-sm font-bold text-slate-600">
       Course
     </label>
@@ -1497,7 +1473,7 @@ async function handleResetTournament(tournament: any) {
                     onChange={(event) =>
                       updateRound(round.roundNumber, "courseId", event.target.value)
                     }
-                    className="mt-2 w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 font-bold text-green-950"
+                    className="mt-1 min-w-0 w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm font-bold text-green-950"
                   >
                     {COURSES.map((course) => (
                       <option key={course.id} value={course.id}>
@@ -1520,7 +1496,7 @@ async function handleResetTournament(tournament: any) {
                         event.target.value as RoundFormat
                       )
                     }
-                    className="mt-2 w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 font-bold text-green-950"
+                    className="mt-1 min-w-0 w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm font-bold text-green-950"
                   >
                     <option value="stableford">Stableford</option>
                     <option value="scramble">Scramble Pairs</option>
@@ -1529,21 +1505,14 @@ async function handleResetTournament(tournament: any) {
               </div>
 
               {course && (
-                <div className="mt-4 rounded-2xl border border-green-100 bg-green-50 p-4">
-                  <p className="text-sm font-black text-green-950">
-                    {course.shortName}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    {course.club} • Par {course.par} • {course.yards} yards
-                  </p>
-                </div>
+                <p className="mt-2 rounded-lg bg-green-50 px-2.5 py-1.5 text-xs font-semibold text-green-800">{course.club} · Par {course.par} · {course.yards} yards</p>
               )}
 
               {useGroups && (
-  <div className="mt-5 rounded-2xl bg-slate-50 border border-slate-200 p-4">
-                <h3 className="font-black">No. of Tee Times </h3>
+  <div className="mt-2 rounded-xl bg-slate-50 border border-slate-200 p-2">
+                <h3 className="text-sm font-black text-green-950">Tee times &amp; groups</h3>
 
-                <div className="mt-3 grid grid-cols-4 gap-2">
+                <div className="mt-2 grid grid-cols-4 gap-1.5">
                   {[1, 2, 3, 4].map((count) => (
                     <button
                       key={count}
@@ -1551,7 +1520,7 @@ async function handleResetTournament(tournament: any) {
                       onClick={() =>
                         updateRoundGroupCount(round.roundNumber, count)
                       }
-                      className={`rounded-xl border p-3 font-black ${
+                      className={`rounded-lg border p-2 font-black ${
                         round.groupCount === count
                           ? "border-emerald-400 bg-emerald-500 text-slate-950"
                           : "border-slate-200 bg-slate-50 text-green-950"
@@ -1562,12 +1531,12 @@ async function handleResetTournament(tournament: any) {
                   ))}
                 </div>
 
-                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                <div className="mt-2 grid gap-2 md:grid-cols-2">
                   {Array.from({ length: round.groupCount }).map(
                     (_, groupIndex) => (
-                     <div
+                     <details
   key={groupIndex}
-  className={`rounded-2xl border-2 p-3 ${
+  className={`rounded-xl border p-2 ${
     groupIndex % 4 === 0
       ? "border-blue-200 bg-blue-50"
       : groupIndex % 4 === 1
@@ -1577,10 +1546,9 @@ async function handleResetTournament(tournament: any) {
       : "border-red-200 bg-red-50"
   }`}
 >
-                       <div className="flex items-center justify-between gap-2">
-  <h4 className="font-black text-green-950">
-    Group {groupIndex + 1}
-  </h4>
+                       <summary className="cursor-pointer list-none">
+  <div className="flex items-center justify-between gap-2">
+  <h4 className="text-sm font-black text-green-950">Group {groupIndex + 1} <span className="ml-1 text-xs font-semibold text-slate-500">{round.teeTimes[groupIndex] || "Set tee time"}</span></h4>
 
   <span
     className={`h-3 w-3 rounded-full ${
@@ -1594,7 +1562,9 @@ async function handleResetTournament(tournament: any) {
     }`}
   />
 </div>
-
+  <p className="mt-1 min-h-4 text-xs leading-snug text-slate-600">{(round.format === "scramble" ? (round.pairs[groupIndex] ?? []).map((p) => p.pairName?.trim() || [getPlayer(p.player1Id)?.name, getPlayer(p.player2Id)?.name].filter(Boolean).join(" & ")).filter(Boolean).join(" · ") : (round.groups[groupIndex] ?? []).map((id) => getPlayer(id)?.name).filter(Boolean).join(" · ")) || "Choose players"} <span className="font-bold text-green-700">▾</span></p>
+  </summary>
+  <label className="mt-2 block text-xs font-bold text-slate-600">Tee time</label>
                         <input
                           value={round.teeTimes[groupIndex] ?? ""}
                           onChange={(event) =>
@@ -1605,11 +1575,11 @@ async function handleResetTournament(tournament: any) {
                             )
                           }
                           placeholder="Tee time"
-                          className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                          className="mt-1 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900"
                         />
 
                         {round.format === "stableford" && (
-                          <div className="mt-3 space-y-2">
+                          <div className="mt-2 grid grid-cols-2 gap-1.5">
                             {[0, 1, 2, 3].map((slotIndex) => (
                               <select
                                 key={slotIndex}
@@ -1624,7 +1594,7 @@ async function handleResetTournament(tournament: any) {
                                     event.target.value
                                   )
                                 }
-                                className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-white"
+                                className="min-w-0 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-green-950"
                               >
                                 <option value="">Player {slotIndex + 1}</option>
                                 {selectedPlayers.map((player) => (
@@ -1638,7 +1608,7 @@ async function handleResetTournament(tournament: any) {
                         )}
 
                         {round.format === "scramble" && (
-                          <div className="mt-3 space-y-3">
+                          <div className="mt-2 space-y-2">
                             {[0, 1].map((pairIndex) => {
                               const pair =
                                 round.pairs[groupIndex]?.[pairIndex] ??
@@ -1654,13 +1624,13 @@ async function handleResetTournament(tournament: any) {
                               return (
                                 <div
                                   key={pairIndex}
-                                  className="rounded-xl border border-white/10 bg-slate-50 border border-slate-200 p-3"
+                                  className="rounded-xl border border-slate-200 bg-white p-2"
                                 >
-                                  <p className="text-sm font-black text-emerald-400">
+                                  <p className="text-sm font-black text-green-800">
                                     Pair {pairIndex + 1}
                                   </p>
 
-                                  <div className="mt-2 space-y-2">
+                                  <div className="mt-1 grid grid-cols-2 gap-1.5">
                                     <select
                                       value={pair.player1Id}
                                       onChange={(event) =>
@@ -1672,7 +1642,7 @@ async function handleResetTournament(tournament: any) {
                                           event.target.value
                                         )
                                       }
-                                      className="w-full rounded-xl border border-white/10 bg-white px-3 py-2 text-slate-900"
+                                      className="min-w-0 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900"
                                     >
                                       <option value="">Player 1</option>
                                       {selectedPlayers.map((player) => (
@@ -1696,7 +1666,7 @@ async function handleResetTournament(tournament: any) {
                                           event.target.value
                                         )
                                       }
-                                      className="w-full rounded-xl border border-white/10 bg-white px-3 py-2 text-slate-900"
+                                      className="min-w-0 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900"
                                     >
                                       <option value="">Player 2</option>
                                       {selectedPlayers.map((player) => (
@@ -1710,7 +1680,7 @@ async function handleResetTournament(tournament: any) {
                                     </select>
                                   </div>
 
-                                  <label className="mt-3 block text-xs font-bold text-slate-500">
+                                  <label className="mt-2 block text-xs font-bold text-slate-500">
                                     Pair display name (optional)
                                     <input
                                       type="text"
@@ -1718,15 +1688,15 @@ async function handleResetTournament(tournament: any) {
                                       value={pair.pairName ?? ""}
                                       placeholder={[getPlayer(pair.player1Id)?.name, getPlayer(pair.player2Id)?.name].filter(Boolean).join(" & ") || "Player 1 & Player 2"}
                                       onChange={(event) => updatePairName(round.roundNumber, groupIndex, pairIndex, event.target.value)}
-                                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                                      className="mt-1 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900"
                                     />
                                   </label>
-                                  <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
-                                    <p className="text-xs font-bold text-slate-500">
+                                  <div className="mt-2 grid grid-cols-[minmax(0,1fr)_80px] items-end gap-x-2 rounded-lg border border-slate-200 bg-white p-2">
+                                    <p className="text-[10px] font-bold text-slate-500">
   Calculated Scramble HCP
 </p>
 
-<p className="mt-1 text-sm font-black text-green-950">
+<p className="row-start-2 text-xs font-black text-green-950">
   {calculatedHandicap === ""
     ? "Select both players"
     : `((${getStablefordHandicap(pair.player1Id)} + ${getStablefordHandicap(
@@ -1734,7 +1704,7 @@ async function handleResetTournament(tournament: any) {
       )}) ÷ 2) × 0.75 = ${calculatedHandicap}`}
 </p>
 
-                                    <label className="mt-3 block text-xs font-bold text-slate-400">
+                                    <label className="col-start-2 row-start-1 text-[10px] font-bold text-slate-500">
                                       Final Pair HCP
                                     </label>
                                     <input
@@ -1749,7 +1719,7 @@ async function handleResetTournament(tournament: any) {
                                           event.target.value
                                         )
                                       }
-                                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-black text-slate-900"
+                                      className="col-start-2 row-start-2 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-black text-slate-900"
                                     />
                                   </div>
                                 </div>
@@ -1757,7 +1727,7 @@ async function handleResetTournament(tournament: any) {
                             })}
                           </div>
                         )}
-                      </div>
+                      </details>
                     )
                   )}
                 </div>
@@ -1765,14 +1735,14 @@ async function handleResetTournament(tournament: any) {
   </div>
 )}
 {!useGroups && round.format === "scramble" && (
-  <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+  <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
     <h3 className="font-black text-green-950">Scramble Pairs</h3>
 
     <p className="mt-1 text-sm text-slate-500">
       Select the two players in each scramble pair.
     </p>
 
-    <div className="mt-4 grid gap-3 md:grid-cols-2">
+    <div className="mt-2 grid gap-2 md:grid-cols-2">
       {[0, 1].map((pairIndex) => {
         const pair =
           round.pairs[0]?.[pairIndex] ?? makeEmptyPairs()[pairIndex];
@@ -1787,13 +1757,13 @@ async function handleResetTournament(tournament: any) {
         return (
           <div
             key={pairIndex}
-            className="rounded-2xl border border-slate-200 bg-white p-4"
+            className="rounded-xl border border-slate-200 bg-white p-2"
           >
             <p className="font-black text-green-950">
               Pair {pairIndex + 1}
             </p>
 
-            <div className="mt-3 space-y-2">
+            <div className="mt-1 grid grid-cols-2 gap-1.5">
               <select
                 value={pair.player1Id}
                 onChange={(event) =>
@@ -1805,7 +1775,7 @@ async function handleResetTournament(tournament: any) {
                     event.target.value
                   )
                 }
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                className="min-w-0 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900"
               >
                 <option value="">Player 1</option>
 
@@ -1827,7 +1797,7 @@ async function handleResetTournament(tournament: any) {
                     event.target.value
                   )
                 }
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                className="min-w-0 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900"
               >
                 <option value="">Player 2</option>
 
@@ -1839,7 +1809,7 @@ async function handleResetTournament(tournament: any) {
               </select>
             </div>
 
-            <label className="mt-3 block text-xs font-bold text-slate-500">
+            <label className="mt-2 block text-xs font-bold text-slate-500">
               Pair display name (optional)
               <input
                 type="text"
@@ -1847,15 +1817,15 @@ async function handleResetTournament(tournament: any) {
                 value={pair.pairName ?? ""}
                 placeholder={[getPlayer(pair.player1Id)?.name, getPlayer(pair.player2Id)?.name].filter(Boolean).join(" & ") || "Player 1 & Player 2"}
                 onChange={(event) => updatePairName(round.roundNumber, 0, pairIndex, event.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                className="mt-1 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900"
               />
             </label>
-            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="text-xs font-bold text-slate-500">
+            <div className="mt-2 grid grid-cols-[minmax(0,1fr)_80px] items-end gap-x-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
+              <p className="text-[10px] font-bold text-slate-500">
   Calculated Scramble HCP (75%)
 </p>
 
-<p className="mt-1 text-sm font-black text-green-950">
+<p className="row-start-2 text-xs font-black text-green-950">
   {calculatedHandicap === ""
     ? "Select both players"
     : `((${getStablefordHandicap(pair.player1Id)} + ${getStablefordHandicap(
@@ -1863,7 +1833,7 @@ async function handleResetTournament(tournament: any) {
   )}) ÷ 2) × 0.75 = ${calculatedHandicap}`}
 </p>
 
-              <label className="mt-3 block text-xs font-bold text-slate-500">
+              <label className="col-start-2 row-start-1 text-[10px] font-bold text-slate-500">
                 Final Pair HCP
               </label>
 
@@ -1879,7 +1849,7 @@ async function handleResetTournament(tournament: any) {
                     event.target.value
                   )
                 }
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-black text-slate-900"
+                className="col-start-2 row-start-2 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-black text-slate-900"
               />
             </div>
           </div>
@@ -1888,8 +1858,8 @@ async function handleResetTournament(tournament: any) {
     </div>
   </div>
 )}
-              <div className="mt-5 rounded-xl bg-slate-50 border border-slate-200 p-3">
-                <h3 className="font-black">Bonus Holes</h3>
+              <details className="mt-2 rounded-xl bg-white border border-slate-200 p-2.5">
+                <summary className="cursor-pointer list-none flex items-center justify-between gap-2"><div><h3 className="text-sm font-black text-green-950">Bonus holes</h3><p className="text-xs text-slate-500">LD: {round.longestDriveHoles.join(", ") || "None"} · NP: {round.nearestPinHoles.join(", ") || "None"}</p></div><span className="text-xs font-bold text-green-800">Edit ▾</span></summary>
 
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
@@ -1982,7 +1952,7 @@ async function handleResetTournament(tournament: any) {
                     </div>
                   </div>
                 </div>
-                           </div>
+                           </details>
             </div>
           </details>
         );
@@ -1993,18 +1963,18 @@ async function handleResetTournament(tournament: any) {
             type="button"
             onClick={handleSaveTournament}
             disabled={isSaving}
-            className="w-full rounded-xl bg-emerald-500 px-4 py-4 font-black text-slate-950 disabled:opacity-50"
+            className="w-full rounded-xl bg-emerald-500 px-3 py-3 font-black text-slate-950 disabled:opacity-50"
           >
             {isSaving ? "Saving..." : "Save Tournament"}
           </button>
 
           {saveMessage && (
-            <p className="mt-3 text-sm font-bold text-white">{saveMessage}</p>
+            <p className="mt-2 text-sm font-bold text-green-900">{saveMessage}</p>
           )}
 
           <a
   href="/live-scoring-v2"
-  className="mt-3 flex w-full items-center justify-center rounded-xl border border-green-700 bg-white px-4 py-4 font-black text-green-950"
+  className="mt-3 flex w-full items-center justify-center rounded-xl border border-green-700 bg-white px-3 py-3 font-black text-green-950"
 >
   ⛳ Go to Scorecards
 </a>
