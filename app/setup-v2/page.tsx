@@ -1061,7 +1061,7 @@ async function handleResetTournament(tournament: any) {
 <section aria-label="Scoreboard freeze and winners celebration" className="mt-2 rounded-xl border border-emerald-800 bg-green-950 p-3 text-white">
   <div className="mb-2 flex items-center justify-between gap-2">
     <h3 className="text-sm font-black text-amber-200">🏁 Finale settings</h3>
-    <span className="rounded-full bg-white/10 px-2 py-1 text-[10px] font-bold text-emerald-100">{tournament.finale_revealed_at ? "Revealed" : finaleBusySlug === tournament.slug ? "Saving…" : finaleNotice?.slug === tournament.slug && finaleNotice.error ? "Check settings" : "Auto-save"}</span>
+    <span className="rounded-full bg-white/10 px-2 py-1 text-[10px] font-bold text-emerald-100">{tournament.finale_revealed_at ? "Revealed" : finaleBusySlug === tournament.slug ? "Saving…" : finaleNotice && finaleNotice.slug === tournament.slug && finaleNotice.error ? "Check settings" : "Auto-save"}</span>
   </div>
   <div className="rounded-xl bg-white/10 px-3">
     {([

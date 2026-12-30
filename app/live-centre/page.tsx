@@ -1826,20 +1826,17 @@ useEffect(() => {
         </header>
 
         {finaleLocked && (
-          <section aria-label="Frozen standings" className="mb-3 overflow-hidden rounded-2xl border border-red-300 bg-red-50 p-3 text-red-950 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[9px] font-black uppercase tracking-[.2em] text-red-700">🔒 The finale</p>
-                <h2 className="mt-1 text-lg font-black">{allRowsFrozen ? "Leaderboard frozen" : "Finale freeze in progress"}</h2>
-                <p className="mt-1 text-xs font-medium">Final {finaleHideHoles(tournament)} {finaleHideHoles(tournament) === 1 ? "hole is" : "holes are"} hidden. Each score freezes at hole {freezeCutoff}; players behind can still gain points until then. {blurFrozenPoints && "Frozen point totals are also hidden."}</p>
-                <div className="mt-2 flex flex-wrap gap-1.5"><span className="rounded bg-red-100 px-2 py-1 text-[10px] font-black text-red-800">🔒 {frozenCount} frozen</span><span className="rounded bg-emerald-100 px-2 py-1 text-[10px] font-black text-green-800">● {activeRows.length - frozenCount} still live</span></div>
-              </div>
-              <div className="rounded-xl border border-red-300 bg-red-100 px-3 py-3 text-center">
-                <p aria-hidden="true" className="select-none text-lg font-black tracking-widest text-red-700 blur-[3px]">•••</p>
-                <p className="text-[9px] font-black uppercase text-red-700">Hidden</p>
-              </div>
+          <section aria-label="Frozen standings" className="mb-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2.5 text-red-950 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <h2 className="text-sm font-black">🔒 {allRowsFrozen ? "Leaderboard frozen" : "Finale in progress"}</h2>
+              <span className="rounded-md bg-red-100 px-2 py-1 text-[10px] font-black text-red-800">After {freezeCutoff}</span>
             </div>
-            <p className="mt-2 border-t border-red-200 pt-2 text-[11px] font-semibold text-red-800">Keep entering scores. The live reveal will unlock the final standings.</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold">
+              <span className="font-black text-red-800">{frozenCount} frozen</span>
+              {activeRows.length - frozenCount > 0 && <span className="font-black text-green-800">● {activeRows.length - frozenCount} live</span>}
+              <span className="text-red-800">· Keep scoring</span>
+              {blurFrozenPoints && <span className="text-red-800">· Points hidden</span>}
+            </div>
           </section>
         )}
         {finaleReady && finaleEntries.length > 0 && (
