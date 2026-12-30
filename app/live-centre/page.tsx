@@ -255,6 +255,19 @@ function getScoreIconFromGross(gross: number, par: number) {
   return "";
 }
 
+function AchievementIcons({icons}:{icons: string[]}) {
+  const achievements = icons.filter(Boolean);
+  if (!achievements.length) return null;
+  const counts = new Map<string, number>();
+  for (const icon of achievements) counts.set(icon, (counts.get(icon) ?? 0) + 1);
+  const labels: Record<string,string> = {"🐦":"birdies","🦅":"eagles or better","🎯":"nearest pin","🚀":"longest drive"};
+  const description = [...counts].map(([icon,count]) => `${count} ${labels[icon] ?? icon}`).join(", ");
+  if (achievements.length < 9) return <span className="text-xs tracking-[1px]" role="img" aria-label={description} title={description}>{achievements.join("")}</span>;
+  return <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-green-950" role="img" aria-label={description} title={description}>
+    {[...counts].map(([icon,count]) => <span key={icon} className="inline-flex items-center gap-px whitespace-nowrap"><span className="text-[10px] font-black tabular-nums">{count}</span>{icon}</span>)}
+  </span>;
+}
+
 function normaliseBonusType(type: string) {
   const value = String(type ?? "").toLowerCase();
 
@@ -1149,7 +1162,7 @@ export default function LiveCentrePage() {
 EVENT_SLUG = tournament?.slug ?? "";
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [teamStandings, setTeamStandings] = useState<TeamStanding[]>([]);
-  const [roundPairStandings, setRoundPairStandings] = useState<RoundPairStanding[]>([]);
+  const [roundPairStandings, setRoundPairStandings] = useState<(RoundPairStanding & {achievementIcons?: string[]})[]>([]);
   const [finaleLocked, setFinaleLocked] = useState(false);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [scorecards, setScorecards] = useState<Record<string, LeaderboardRoundCard[]>>({});
@@ -1247,16 +1260,30 @@ getLiveMoments(eventSlug),
   allScrambleScores
 );
 setCurrentRound(currentRoundInfo.round ?? null);
-setRoundPairStandings(buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players));
+const pairRowsWithIcons: (RoundPairStanding & {achievementIcons?: string[]})[] = [];
     const nextScorecards: Record<string, LeaderboardRoundCard[]> = {};
     const roundCutoff = (round: any) => locked && getRoundNumber(round) === Math.max(0,...tournamentSetup.rounds.map(getRoundNumber)) ? finaleFreezeAfter(tournament) : 18;
     if (currentRoundInfo.round) {
       for (const pair of buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players)) {
         const [roundNumber, groupNumber, pairNumber] = pair.key.split("-").map(Number);
         const pairRows = scrambleScores.filter((row: any) => Number(row.round_number) === roundNumber && Number(row.group_number) === groupNumber && Number(row.pair_number) === pairNumber);
-        nextScorecards[`pair:${pair.key}`] = [buildLeaderboardScorecard(currentRoundInfo.round, pairRows, [], roundCutoff(currentRoundInfo.round))];
+        const card = buildLeaderboardScorecard(currentRoundInfo.round, pairRows, [], roundCutoff(currentRoundInfo.round));
+        nextScorecards[`pair:${pair.key}`] = [card];
+        const pairInfo = getPairInfoForScrambleScore({round_number:roundNumber,group_number:groupNumber,pair_number:pairNumber},tournamentSetup,players);
+        const names = new Set(pairInfo.playerIds.map((id:number) => players.find((player:any) => Number(player.id) === id)?.name).filter(Boolean));
+        const achievements = card.holes.filter(h => !h.locked && h.gross != null).map(h => getScoreIconFromGross(h.gross ?? 0,h.par)).filter(Boolean);
+        const bonusKeys = new Set<string>();
+        for (const winner of bonusWinners) {
+          if (Number(winner.round_number) !== roundNumber || !names.has(winner.winner_player_name)) continue;
+          const icon = bonusIconForType(winner.bonus_type);
+          const hole = Number(winner.hole_number ?? winner.hole);
+          const key = `${hole}:${icon}`;
+          if (icon && !bonusKeys.has(key)) { bonusKeys.add(key); achievements.push(icon); }
+        }
+        pairRowsWithIcons.push({...pair,achievementIcons:achievements});
       }
     }
+    setRoundPairStandings(pairRowsWithIcons);
     const stablefordScores = scores.filter(
       (score: any) => score.score_type === "stableford" && score.player_id
     );
@@ -1832,9 +1859,10 @@ useEffect(() => {
                     <th scope="row" className="py-3 pr-1 font-semibold text-green-950">
                       <button type="button" aria-expanded={expandedRow === `pair:${pair.key}`} aria-controls={`scorecard-pair-${pair.key}`} onClick={(event) => {event.stopPropagation();toggleExpanded(`pair:${pair.key}`);}} className="flex w-full items-center gap-1 text-left"><span className="break-words">{pair.label}</span><span aria-hidden="true" className="shrink-0 text-[10px] text-slate-500">{expandedRow === `pair:${pair.key}` ? "▴" : "▾"}</span></button>
                       {pair.label !== pair.members && <div className="text-[10px] font-medium text-slate-500">{pair.members}</div>}
-                      <div className="text-[10px] font-medium text-slate-400">
-                        {pair.gross > 0 && <span className="tabular-nums">{pair.gross} shots · </span>}
-                        {progressText(pair.through)}
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-slate-400">
+                        {pair.gross > 0 && <span className="tabular-nums">{pair.gross} shots ·</span>}
+                        <span>{progressText(pair.through)}</span>
+                        <AchievementIcons icons={pair.achievementIcons ?? []}/>
                       </div>
                     </th>
                     <td className="py-3 pr-4 text-right text-lg font-black tabular-nums text-green-900">{pair.points}{finaleLocked && <span className="block text-[9px] font-black text-red-700" aria-label="Final score hidden">🔒 <span aria-hidden="true" className="inline-block select-none blur-[2px]">•••</span></span>}</td>
@@ -1953,18 +1981,7 @@ useEffect(() => {
                       )}
                       {player.totalShots > 0 && <span>·</span>}
                       <span>{progressText(player.through)}</span>
-                      {((player.scoreIcons?.length ?? 0) > 0 ||
-                        (player.bonusIcons?.length ?? 0) > 0) && (
-                        <span
-                          className="text-xs tracking-[1px]"
-                          title="Achievements"
-                        >
-                          {[
-                            ...(player.scoreIcons ?? []),
-                            ...(player.bonusIcons ?? []),
-                          ].join("")}
-                        </span>
-                      )}
+                      <AchievementIcons icons={[...(player.scoreIcons ?? []), ...(player.bonusIcons ?? [])]} />
                     </div>
                   </th>
                   <td className="py-2 pr-4 text-right">
