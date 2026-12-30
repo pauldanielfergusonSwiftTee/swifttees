@@ -134,7 +134,12 @@ const [useGroups, setUseGroups] = useState(false);
   useEffect(() => {
     async function loadPage() {
       const data = await getPlayers();
-      setPlayers(data);
+      // Keep the existing player order, with numbered guest slots at the end.
+      const isGuest = (player: Player) => /^guest\s+\d+$/i.test(player.name.trim());
+      setPlayers([
+        ...data.filter((player) => !isGuest(player)),
+        ...data.filter(isGuest),
+      ]);
 
       setHandicaps((current) => {
         const updated = { ...current };
