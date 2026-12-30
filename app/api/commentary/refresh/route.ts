@@ -117,6 +117,8 @@ type TournamentRound = {
   round_number?: number | string;
 
   format?: string;
+  courseName?: string;
+  course?: string;
 
   holes?: TournamentHole[];
   groups?: TournamentGroup[];
@@ -2854,7 +2856,11 @@ function buildGroupPushSummary({
     // A scramble birdie is worth interrupting the lock screen for when the
     // hole is especially difficult or the round has reached the closing stretch.
     if (achievement === "birdie" && (!row.player_id) && (hole?.strokeIndex === 1 || holesRemaining <= 4)) {
-      const difficulty = hole?.strokeIndex === 1 ? " on Worsley's toughest hole" : "";
+      const round = getRound(tournament, roundNumber);
+      const courseName = normaliseText(round?.courseName) || normaliseText(round?.course);
+      const difficulty = hole?.strokeIndex === 1
+        ? courseName ? ` on ${courseName}'s stroke-index 1 hole` : " on the course's stroke-index 1 hole"
+        : "";
       candidates.push({
         priority: holesRemaining <= 2 ? 88 : 78,
         fact: `${subject} ${singular ? "birdies" : "birdie"} ${holeNumber}${difficulty}.`,

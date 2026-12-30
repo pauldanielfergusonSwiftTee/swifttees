@@ -9,8 +9,8 @@ const navItems = [
     href: "/",
   },
   {
-    label: "Worsley",
-    href: "/events/worsley-park-2026/weekend-review",
+    label: "Events",
+    href: "/events",
   },
   {
     label: "Leaderboard",
