@@ -1949,7 +1949,7 @@ useEffect(() => {
                     <button type="button" aria-expanded={expandedRow === `player:${player.id}`} aria-controls={`scorecard-player-${player.id}`} onClick={(event) => {event.stopPropagation();toggleExpanded(`player:${player.id}`);}} className="flex w-full items-center gap-1.5 text-left"><span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${teamDot(player.team)}`} /><span className="break-words">{player.name}</span><span aria-hidden="true" className="shrink-0 text-[10px] text-slate-500">{expandedRow === `player:${player.id}` ? "▴" : "▾"}</span></button>
                     <div className="flex min-h-[14px] flex-wrap items-center gap-1.5 pl-3.5 text-[10px] font-medium text-slate-400">
                       {player.totalShots > 0 && (
-                        <span className="tabular-nums">{player.totalShots}</span>
+                        <span className="tabular-nums">{player.totalShots} shots</span>
                       )}
                       {player.totalShots > 0 && <span>·</span>}
                       <span>{progressText(player.through)}</span>
