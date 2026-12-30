@@ -75,3 +75,14 @@ export async function updateTournamentFinale(slug: string, patch: {
   if (error) throw error;
   return data;
 }
+
+/** Publish once, only for the currently active tournament. Concurrent requests cannot restart the reveal. */
+export async function launchTournamentFinale(slug: string) {
+  const { data, error } = await supabase.from("tournaments_v2")
+    .update({ finale_revealed_at: new Date().toISOString() })
+    .eq("slug", slug).eq("is_active", true).is("finale_revealed_at", null)
+    .select("slug,finale_enabled,finale_hide_holes,finale_revealed_at").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("This event is no longer active or the reveal is already set. Refresh the tournament list.");
+  return data;
+}

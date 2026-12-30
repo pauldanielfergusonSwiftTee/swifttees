@@ -9,6 +9,7 @@ import {
   setActiveTournamentV2,
   deleteTournamentV2,
   updateTournamentFinale,
+  launchTournamentFinale,
 } from "../../lib/tournaments-v2";
 import { resetEventScores, getScores, getScrambleScores, checkTournamentResults } from "../../lib/scores";
 import { finaleCompletion, finaleHideHoles } from "../../lib/finale";
@@ -133,6 +134,8 @@ const editorRef = useRef<HTMLDivElement | null>(null);
 const [resettingSlug, setResettingSlug] = useState("");
 const [saveMessage, setSaveMessage] = useState("");
 const [finaleBusySlug, setFinaleBusySlug] = useState("");
+const [finaleReview, setFinaleReview] = useState<({slug: string; stage: 1 | 2; completed: number; expected: number; ready: boolean}) | null>(null);
+const [finaleNotice, setFinaleNotice] = useState<{slug: string; text: string; error?: boolean} | null>(null);
 const [useGroups, setUseGroups] = useState(false);
   const [livePushesEnabled, setLivePushesEnabled] = useState(true);
   useEffect(() => {
@@ -679,31 +682,63 @@ await loadSavedTournaments();
   }
 
   async function handleFinaleSettings(tournament: any, patch: Parameters<typeof updateTournamentFinale>[1]) {
-    if (patch.finale_enabled === false && tournament.finale_enabled && !window.confirm("Turn off finale mode? The leaderboard will become live again, including any hidden scores.")) return;
+    if (tournament.finale_revealed_at || finaleBusySlug) return;
+    if (patch.finale_enabled === false && tournament.finale_enabled && !window.confirm("Turn off the scoreboard freeze? Any hidden scores will become visible.")) return;
     setFinaleBusySlug(tournament.slug);
+    setFinaleReview(null);
+    setFinaleNotice(null);
     try {
-      await updateTournamentFinale(tournament.slug, patch);
-      await loadSavedTournaments();
-      setSaveMessage("✅ Finale settings saved.");
+      const saved = await updateTournamentFinale(tournament.slug, patch);
+      setSavedTournaments((current) => current.map((item) => item.slug === tournament.slug ? {...item, ...saved} : item));
+      setFinaleNotice({slug:tournament.slug, text: saved.finale_enabled ? "Scoreboard freeze saved. Players can still enter scores." : "Scoreboard freeze off. Winners celebration remains available."});
     } catch (error: any) {
-      setSaveMessage("❌ " + (error?.message ?? "Could not update finale settings."));
+      setFinaleNotice({slug:tournament.slug, error:true, text: error?.message ?? "Could not save freeze settings."});
+    } finally { setFinaleBusySlug(""); }
+  }
+
+  async function prepareFinaleReveal(tournament: any) {
+    if (!tournament.is_active || tournament.finale_revealed_at || finaleBusySlug) return;
+    setFinaleBusySlug(tournament.slug);
+    setFinaleReview(null);
+    setFinaleNotice(null);
+    try {
+      const [scores, scrambles] = await Promise.all([getScores(tournament.slug), getScrambleScores(tournament.slug)]);
+      const completion = finaleCompletion(tournament, scores, scrambles);
+      if (completion.completed === 0) {
+        setFinaleNotice({slug:tournament.slug, error:true, text:"No recorded scores to reveal yet."});
+        return;
+      }
+      setFinaleReview({slug:tournament.slug, stage:1, ...completion});
+    } catch (error: any) {
+      setFinaleNotice({slug:tournament.slug, error:true, text:error?.message ?? "Could not check scores."});
     } finally { setFinaleBusySlug(""); }
   }
 
   async function handleFinaleReveal(tournament: any) {
+    if (!tournament.is_active || tournament.finale_revealed_at || finaleBusySlug ||
+        !finaleReview || finaleReview.slug !== tournament.slug || finaleReview.stage !== 2) return;
     setFinaleBusySlug(tournament.slug);
+    setFinaleNotice(null);
     try {
       const [scores, scrambles] = await Promise.all([getScores(tournament.slug), getScrambleScores(tournament.slug)]);
       const completion = finaleCompletion(tournament, scores, scrambles);
-      if (completion.completed === 0) { setSaveMessage("❌ No completed scores to reveal yet."); return; }
-      const warning = completion.ready ? "" : `Only ${completion.completed}/${completion.expected} score entries are recorded. Missing holes will affect the final result.\n\n`;
-      if (!window.confirm(warning + "Launch the winners reveal for everyone? Hidden scores will become public.")) return;
-      await updateTournamentFinale(tournament.slug, { finale_revealed_at: new Date().toISOString() });
-      await loadSavedTournaments();
-      setSaveMessage("🏆 Winners reveal launched! Open the Leaderboard to watch.");
-      try { await checkTournamentResults(tournament); } catch (error) { console.error(error); }
+      if (completion.completed === 0) {
+        setFinaleReview(null);
+        setFinaleNotice({slug:tournament.slug, error:true, text:"No recorded scores to reveal yet."});
+        return;
+      }
+      if (completion.completed < finaleReview.completed || completion.expected !== finaleReview.expected) {
+        setFinaleReview({slug:tournament.slug, stage:1, ...completion});
+        setFinaleNotice({slug:tournament.slug, error:true, text:"Score totals changed. Please review again."});
+        return;
+      }
+      const saved = await launchTournamentFinale(tournament.slug);
+      setSavedTournaments((current) => current.map((item) => item.slug === tournament.slug ? {...item, ...saved} : item));
+      setFinaleReview(null);
+      setFinaleNotice({slug:tournament.slug, text:"Reveal sent! The winners celebration will now play on every player's leaderboard."});
+      void checkTournamentResults({...tournament,...saved}).catch(console.error);
     } catch (error: any) {
-      setSaveMessage("❌ " + (error?.message ?? "Could not launch reveal."));
+      setFinaleNotice({slug:tournament.slug, error:true, text:error?.message ?? "Could not launch reveal. Refresh to check the current status."});
     } finally { setFinaleBusySlug(""); }
   }
 
@@ -1022,19 +1057,49 @@ async function handleResetTournament(tournament: any) {
   </div>
 </div>
 
-<details className="mt-2 rounded-xl border border-emerald-800 bg-green-950 p-2.5 text-white">
-  <summary className="flex cursor-pointer list-none items-center justify-between gap-2"><span className="text-sm font-black text-amber-200">🏆 Finale mode</span><span className="text-xs font-bold text-emerald-100">{tournament.finale_revealed_at ? "Revealed" : tournament.finale_enabled ? `Before hole ${19 - finaleHideHoles(tournament)}` : "Off"} · Edit ▾</span></summary>
-  <div className="mt-2 border-t border-white/15 pt-2">
+<section aria-label="Scoreboard freeze and winners celebration" className="mt-2 rounded-xl border border-emerald-800 bg-green-950 p-3 text-white">
   <div className="flex items-center justify-between gap-2">
-    <p className="text-xs text-emerald-100">Freeze the public leaderboard. Scoring stays open.</p>
-    <button type="button" disabled={finaleBusySlug === tournament.slug} onClick={() => handleFinaleSettings(tournament, { finale_enabled: !tournament.finale_enabled, finale_revealed_at: null })} className={`rounded-full px-3 py-2 text-xs font-black ${tournament.finale_enabled ? "bg-emerald-400 text-green-950" : "bg-white/15 text-white"}`}>{tournament.finale_enabled ? "Enabled" : "Off"}</button>
+    <div className="min-w-0">
+      <h3 className="text-sm font-black text-amber-200">Freeze scoreboard</h3>
+      <p className="mt-0.5 text-[11px] leading-snug text-emerald-100">Optional · score entry stays open</p>
+    </div>
+    <button type="button" role="switch" aria-label="Freeze scoreboard" aria-checked={Boolean(tournament.finale_enabled)} disabled={Boolean(finaleBusySlug) || Boolean(tournament.finale_revealed_at)} onClick={() => handleFinaleSettings(tournament, { finale_enabled: !tournament.finale_enabled })} className="flex shrink-0 items-center gap-2 rounded-full px-1 py-1 disabled:opacity-60">
+      <span className="text-xs font-black text-white">{tournament.finale_enabled ? "ON" : "OFF"}</span>
+      <span className={`relative inline-block h-7 w-12 rounded-full border transition-colors ${tournament.finale_enabled ? "border-emerald-300 bg-emerald-500" : "border-white/40 bg-slate-600"}`}><span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${tournament.finale_enabled ? "translate-x-5" : "translate-x-0"}`} /></span>
+    </button>
   </div>
-  <label className="mt-3 block text-xs font-bold text-emerald-100">Freeze before</label>
-  <select value={finaleHideHoles(tournament)} disabled={finaleBusySlug === tournament.slug || Boolean(tournament.finale_revealed_at)} onChange={(e) => handleFinaleSettings(tournament, { finale_hide_holes: Number(e.target.value) })} className="mt-1 w-full rounded-lg border border-emerald-700 bg-white p-2 text-sm font-bold text-green-950">
-    <option value={3}>Hole 16 · last 3 holes</option><option value={2}>Hole 17 · last 2 holes</option><option value={1}>Hole 18 · last hole</option>
-  </select>
-  {tournament.finale_enabled && <button type="button" disabled={!tournament.is_active || Boolean(tournament.finale_revealed_at) || finaleBusySlug === tournament.slug} onClick={() => handleFinaleReveal(tournament)} className="mt-3 w-full rounded-lg bg-amber-300 p-3 text-sm font-black text-green-950 disabled:opacity-50">{tournament.finale_revealed_at ? "✓ Winners revealed" : finaleBusySlug === tournament.slug ? "Please wait…" : "🏆 Reveal the winners"}</button>}
-</div></details>
+  {tournament.finale_enabled && !tournament.finale_revealed_at && <label className="mt-2 flex items-center justify-between gap-2 text-xs font-bold text-emerald-100">Freeze before
+    <select aria-label="Freeze before hole" value={finaleHideHoles(tournament)} disabled={Boolean(finaleBusySlug)} onChange={(e) => handleFinaleSettings(tournament, { finale_hide_holes: Number(e.target.value) })} className="min-w-0 rounded-lg border border-emerald-700 bg-white p-2 text-xs font-bold text-green-950">
+      <option value={3}>Hole 16 · last 3</option><option value={2}>Hole 17 · last 2</option><option value={1}>Hole 18 · last 1</option>
+    </select></label>}
+  <div className="mt-3 border-t border-white/15 pt-3">
+    <div className="flex items-start justify-between gap-2">
+      <div><h3 className="text-sm font-black text-amber-200">🏆 Winners celebration</h3><p className="mt-0.5 text-[11px] text-emerald-100">Available with or without a frozen leaderboard.</p></div>
+    </div>
+    {tournament.finale_revealed_at ? (
+      <div role="status" className="mt-2 rounded-lg border border-emerald-400/50 bg-emerald-800/50 p-2.5">
+        <p className="font-black text-emerald-100">✓ Reveal launched</p>
+        <p className="mt-1 text-xs text-emerald-50">Sent at {new Date(tournament.finale_revealed_at).toLocaleTimeString("en-GB", {hour:"2-digit",minute:"2-digit"})}. Players will see the celebration on the leaderboard.</p>
+        {tournament.is_active && <a href="/live-centre" className="mt-2 inline-flex rounded-lg bg-amber-300 px-3 py-2 text-xs font-black text-green-950">Watch the celebration →</a>}
+      </div>
+    ) : finaleReview && finaleReview.slug === tournament.slug && tournament.is_active ? (
+      <div role="group" aria-label="Confirm winners celebration" className="mt-2 rounded-lg border border-amber-300/50 bg-white/10 p-3">
+        <p className="text-xs font-black uppercase tracking-wide text-amber-200">Confirm {finaleReview.stage} of 2</p>
+        <p className="mt-1 text-sm font-black">{finaleReview.stage === 1 ? "Ready to announce the winners?" : "Final confirmation — launch for everyone?"}</p>
+        <p className="mt-1 text-xs text-emerald-100">{finaleReview.completed}/{finaleReview.expected} score entries recorded.</p>
+        {!finaleReview.ready && <p className="mt-2 rounded-md bg-amber-300 p-2 text-xs font-bold text-green-950">Some scores are missing. The result may be incomplete.</p>}
+        <p className="mt-2 text-xs text-emerald-100">{finaleReview.stage === 1 ? "Check that the players are ready. Nothing has been revealed yet." : "This will publish the results and start the animation on all phones viewing the leaderboard. It cannot be undone here."}</p>
+        <div className="mt-3 flex gap-2">
+          <button type="button" disabled={Boolean(finaleBusySlug)} onClick={() => {setFinaleReview(null);setFinaleNotice(null);}} className="flex-1 rounded-lg border border-white/40 px-2 py-2 text-xs font-bold">Cancel</button>
+          <button type="button" disabled={Boolean(finaleBusySlug)} onClick={() => finaleReview.stage === 1 ? setFinaleReview({...finaleReview,stage:2}) : handleFinaleReveal(tournament)} className="flex-[2] rounded-lg bg-amber-300 px-2 py-2 text-xs font-black text-green-950 disabled:opacity-50">{finaleBusySlug === tournament.slug ? "Launching…" : finaleReview.stage === 1 ? "Confirm & continue" : "Yes — launch now"}</button>
+        </div>
+      </div>
+    ) : (
+      <button type="button" disabled={!tournament.is_active || Boolean(finaleBusySlug)} onClick={() => prepareFinaleReveal(tournament)} className="mt-2 w-full rounded-lg bg-amber-300 p-2.5 text-sm font-black text-green-950 disabled:opacity-50">{finaleBusySlug === tournament.slug ? "Please wait…" : tournament.is_active ? "🏆 Reveal the winners" : "Set active to reveal"}</button>
+    )}
+  </div>
+  {finaleNotice && finaleNotice.slug === tournament.slug && <p role={finaleNotice.error ? "alert" : "status"} className={`mt-2 rounded-lg p-2 text-xs font-bold ${finaleNotice.error ? "bg-red-100 text-red-900" : "bg-emerald-100 text-green-950"}`}>{finaleNotice.text}</p>}
+</section>
 <div className="mt-2 flex flex-wrap gap-1.5">
   
 

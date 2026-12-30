@@ -1580,7 +1580,7 @@ const visibleMoments = hasScoringActivity
 
 // Sync the finished leaderboard to the iOS Live Activity.
 // This consumes finalRows only — it does not alter scoring calculations.
-if (hasScoringActivity && finalRows.length > 0 && !(tournament.finale_enabled && tournament.finale_revealed_at && Date.now() - Date.parse(tournament.finale_revealed_at) < 8000)) {
+if (hasScoringActivity && finalRows.length > 0 && !(tournament.finale_revealed_at && Date.now() - Date.parse(tournament.finale_revealed_at) < 8000)) {
   const activityRows = tournament.rounds?.length === 1 && isScrambleRound
     ? buildRoundPairStandings(currentRoundInfo.round, scrambleScores, players).map((pair) => ({name: pair.label, points: pair.points, through: pair.through}))
     : finalRows;
@@ -1725,7 +1725,7 @@ useEffect(() => {
     ? standingsView.view === "pairs"
     : tournament?.rounds?.length === 1);
   const revealKey = `${tournament?.slug ?? ""}:${tournament?.finale_revealed_at ?? ""}`;
-  const finaleRevealed = Boolean(tournament?.finale_enabled && tournament?.finale_revealed_at);
+  const finaleRevealed = Boolean(tournament?.finale_revealed_at);
   const finaleAnimating = finaleRevealed && revealCompleteKey !== revealKey;
   const finaleReady = finaleRevealed && finaleDataKey === revealKey;
   const pairFinale = tournament?.rounds?.length === 1 && isPairRound;
