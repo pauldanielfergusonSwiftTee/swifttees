@@ -104,6 +104,31 @@ const players = [
   },
  
 
+  {
+    name: "Wayne",
+    handicap: "TBC",
+    trips: "—",
+    nickname: "",
+    wins: "—",
+    bio: "",
+  },
+  {
+    name: "Mike",
+    handicap: "TBC",
+    trips: "—",
+    nickname: "",
+    wins: "—",
+    bio: "",
+  },
+  {
+    name: "Jay",
+    handicap: "TBC",
+    trips: "—",
+    nickname: "",
+    wins: "—",
+    bio: "",
+  },
+
 ];
 
 export default function PlayersPage() {

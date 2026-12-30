@@ -160,6 +160,36 @@ export const COURSES: CourseDefinition[] = [
       { hole: 18, yards: 515, par: 5, strokeIndex: 10 },
     ],
   },
+
+  {
+    id: "shaw-hill",
+    name: "Shaw Hill",
+    shortName: "Shaw Hill",
+    club: "Shaw Hill Golf Club",
+    par: 72,
+    yards: 5995,
+    // Men's yellow tees: Golf Venues published scorecard.
+    holes: [
+      { hole: 1, yards: 246, par: 4, strokeIndex: 15 },
+      { hole: 2, yards: 179, par: 3, strokeIndex: 7 },
+      { hole: 3, yards: 355, par: 4, strokeIndex: 3 },
+      { hole: 4, yards: 464, par: 5, strokeIndex: 9 },
+      { hole: 5, yards: 329, par: 4, strokeIndex: 11 },
+      { hole: 6, yards: 148, par: 3, strokeIndex: 17 },
+      { hole: 7, yards: 298, par: 4, strokeIndex: 13 },
+      { hole: 8, yards: 430, par: 4, strokeIndex: 1 },
+      { hole: 9, yards: 503, par: 5, strokeIndex: 5 },
+      { hole: 10, yards: 438, par: 5, strokeIndex: 18 },
+      { hole: 11, yards: 364, par: 4, strokeIndex: 2 },
+      { hole: 12, yards: 191, par: 3, strokeIndex: 14 },
+      { hole: 13, yards: 350, par: 4, strokeIndex: 8 },
+      { hole: 14, yards: 384, par: 4, strokeIndex: 10 },
+      { hole: 15, yards: 354, par: 4, strokeIndex: 4 },
+      { hole: 16, yards: 132, par: 3, strokeIndex: 16 },
+      { hole: 17, yards: 487, par: 5, strokeIndex: 12 },
+      { hole: 18, yards: 343, par: 4, strokeIndex: 6 },
+    ],
+  },
 ];
 
 export function getCourseById(id: string) {
