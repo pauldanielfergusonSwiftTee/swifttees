@@ -53,6 +53,17 @@ export default function MorePage() {
       />
 
       <div className="grid gap-3 pb-4">
+        <a
+          href="/shaw-hill-gps.html"
+          className="flex items-center gap-4 rounded-3xl border border-green-200 bg-white p-4 shadow-sm transition hover:border-green-700 hover:shadow-md"
+        >
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-green-50 text-2xl">⛳</div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-black text-green-950">Course GPS</h2>
+            <p className="mt-1 text-sm leading-5 text-slate-600">Shaw Hill · Holes 1 &amp; 2 · Live yardages</p>
+          </div>
+          <span className="text-xl font-black text-green-700">→</span>
+        </a>
         {moreLinks.map((item) => (
           <Link
             key={item.title}
