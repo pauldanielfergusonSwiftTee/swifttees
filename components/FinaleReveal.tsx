@@ -24,7 +24,7 @@ function makeFrames(presentation:Presentation):Frame[] {
   const frames:Frame[] = [3,2,1].map(count=>({kind:"countdown" as const,count,duration:900}));
   for (const award of presentation) {
     const champion = award.id==="place-1";
-    frames.push({kind:"teaser",award,duration:champion?2500:1250},{kind:"winner",award,duration:champion?4800:2700});
+    frames.push({kind:"teaser",award,duration:champion?3000:1800},{kind:"winner",award,duration:0});
   }
   frames.push({kind:"summary",duration:0});
   return frames;
@@ -47,7 +47,7 @@ function wrapText(ctx:CanvasRenderingContext2D,text:string,maxWidth:number) {
   return lines;
 }
 
-async function createWinnersGraphic(eventName:string, category:string, presentation:Presentation):Promise<Blob|null> {
+async function createWinnersGraphic(eventName:string, eventDate:string, category:string, presentation:Presentation):Promise<Blob|null> {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!context) return null;
@@ -68,7 +68,7 @@ async function createWinnersGraphic(eventName:string, category:string, presentat
     return {award,names,details,height:76+names.length*45+details.length*34};
   });
   canvas.width=width;
-  canvas.height=455+titleLines.length*61+championLines.length*80+layouts.reduce((sum,r)=>sum+r.height+16,0)+145;
+  canvas.height=455+(eventDate?44:0)+titleLines.length*61+championLines.length*80+layouts.reduce((sum,r)=>sum+r.height+16,0)+145;
   const height=canvas.height;
   const gradient=ctx.createLinearGradient(0,0,width,height);
   gradient.addColorStop(0,"#224b35");gradient.addColorStop(.5,"#0a2d22");gradient.addColorStop(1,"#071f18");
@@ -80,6 +80,7 @@ async function createWinnersGraphic(eventName:string, category:string, presentat
   draw("S W I F T   T E E S",100,"bold 29px Arial",gold);
   let y=167;
   for(const line of titleLines){draw(line,y,"bold 52px Arial",white);y+=61;}
+  if(eventDate){draw(eventDate,y,"bold 31px Arial",gold);y+=44;}
   draw(category,y,"29px Arial",muted);y+=50;
   ctx.strokeStyle="#bfa35e";ctx.beginPath();ctx.moveTo(100,y);ctx.lineTo(980,y);ctx.stroke();y+=57;
   draw(champion?.icon ?? "🏆",y,"60px Arial",gold);y+=45;
@@ -101,8 +102,9 @@ async function createWinnersGraphic(eventName:string, category:string, presentat
   return new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
 }
 
-export default function FinaleReveal({eventName, entries, awards=[], category, teamEntries, onComplete, onReplay}: {
+export default function FinaleReveal({eventName, eventDate="", entries, awards=[], category, teamEntries, onComplete, onReplay}: {
   eventName:string;
+  eventDate?:string;
   entries:FinaleEntry[];
   awards?:CeremonyAward[];
   category:string;
@@ -123,17 +125,22 @@ export default function FinaleReveal({eventName, entries, awards=[], category, t
 
   useEffect(()=>{
     if(finished){onComplete();return;}
-    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){setFrameIndex(frames.length-1);return;}
+    // Hold every result until the viewer chooses to continue. Only countdowns and teasers advance themselves.
+    if(frame.kind==="winner")return;
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      const nextWinner=frames.findIndex((f,i)=>i>frameIndex&&f.kind==="winner");
+      setFrameIndex(nextWinner>=0?nextWinner:frames.length-1);return;
+    }
     const timer=window.setTimeout(()=>setFrameIndex(i=>i+1),frame.duration);
     return ()=>window.clearTimeout(timer);
-  },[finished,frameIndex,frame.duration,frames.length,onComplete]);
+  },[finished,frameIndex,frame.kind,frame.duration,frames.length,onComplete]);
 
   useEffect(()=>{
     if(!finished)return;
     let active=true;
-    createWinnersGraphic(eventName,category,presentation).then(blob=>{if(active)setGraphic(blob);}).catch(()=>{if(active)setShareMessage("Could not create graphic. Please replay and try again.");});
+    createWinnersGraphic(eventName,eventDate,category,presentation).then(blob=>{if(active)setGraphic(blob);}).catch(()=>{if(active)setShareMessage("Could not create graphic. Please replay and try again.");});
     return ()=>{active=false;};
-  },[finished,eventName,category,presentation]);
+  },[finished,eventName,eventDate,category,presentation]);
 
   function replay(){
     onReplay();setPresentation(makePresentation(awards,entries,teamEntries??[]));setGraphic(null);setShareMessage("");setFrameIndex(0);
@@ -172,6 +179,7 @@ export default function FinaleReveal({eventName, entries, awards=[], category, t
     <div className="relative">
       <p className="text-[10px] font-black uppercase tracking-[.3em] text-[#e8cc88]">Swift Tees · Awards night</p>
       <h2 className="mt-2 text-xl font-black tracking-tight">{eventName}</h2>
+      {eventDate && <p className="mt-1 text-sm font-bold text-[#f4d785]">{eventDate}</p>}
       <p className="mt-1 text-xs font-semibold text-emerald-100/70">{category}</p>
       {!finished && <div className="mt-4 flex gap-1" aria-label={awardIndex ? `Award ${awardIndex} of ${presentation.length}` : "Ceremony starting"}>
         {presentation.map((award,i)=><span key={award.id} className={`h-1 flex-1 rounded-full ${i<awardIndex?"bg-[#f4d785]":"bg-white/15"}`}/>)}
@@ -220,9 +228,9 @@ export default function FinaleReveal({eventName, entries, awards=[], category, t
           </div>
         </div>}
       </div>
-      {!finished && <div className="mt-4 flex items-center justify-between gap-2">
-        <button type="button" className="rounded-full px-2 py-2 text-xs font-bold text-emerald-100/80" onClick={()=>setFrameIndex(frames.length-1)}>Skip to results</button>
-        <button type="button" className="rounded-full border border-white/25 px-4 py-2 text-xs font-bold" onClick={()=>setFrameIndex(i=>Math.min(i+1,frames.length-1))}>Next →</button>
+      {!finished && <div className="mt-4 space-y-2">
+        {frame.kind==="winner" && <button type="button" className="w-full rounded-xl bg-[#f4d785] px-4 py-3 text-sm font-black text-green-950 shadow-md" onClick={()=>setFrameIndex(i=>Math.min(i+1,frames.length-1))}>{frameIndex===frames.length-2?"View final results →":"Next award →"}</button>}
+        <button type="button" className="rounded-full px-3 py-2 text-xs font-bold text-emerald-100/80" onClick={()=>setFrameIndex(frames.length-1)}>Skip to results</button>
       </div>}
     </div>
   </section>;

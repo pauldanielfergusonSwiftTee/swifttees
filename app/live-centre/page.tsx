@@ -8,7 +8,7 @@ import PageContainer from "@/components/PageContainer";
 import { getPlayers } from "@/lib/players";
 import { buildRoundPairStandings, type RoundPairStanding } from "@/lib/roundPairStandings";
 import FinaleReveal from "@/components/FinaleReveal";
-import { buildFinaleAwards, type CeremonyAward } from "@/lib/finale-awards";
+import { buildFinaleAwards, formatFinaleDates, type CeremonyAward } from "@/lib/finale-awards";
 import { finaleFreezeAfter, finaleHideHoles, finalRoundNumber, isFinaleLocked, visibleFinaleScores } from "@/lib/finale";
 import { useActiveTournament } from "../hooks/useActiveTournament";
 import {
@@ -1867,7 +1867,7 @@ useEffect(() => {
           </section>
         )}
         {finaleReady && (
-          <FinaleReveal key={revealKey} eventName={tournament?.name ?? "Swift Tees"} entries={finaleEntries} awards={finaleAwards} category={pairFinale ? "Scramble pairs · Final standings" : "Overall tournament · Final standings"} teamEntries={pairFinale ? [] : teamStandings.map((team) => ({name:team.team,points:team.points}))} onComplete={completeReveal} onReplay={replayReveal} />
+          <FinaleReveal key={revealKey} eventName={tournament?.name ?? "Swift Tees"} entries={finaleEntries} awards={finaleAwards} eventDate={formatFinaleDates((tournament?.rounds ?? []).map((round:any)=>round.date))} category={pairFinale ? "Scramble pairs · Final standings" : "Overall tournament · Final standings"} teamEntries={pairFinale ? [] : teamStandings.map((team) => ({name:team.team,points:team.points}))} onComplete={completeReveal} onReplay={replayReveal} />
         )}
         {finaleAnimating && !finaleReady && <p className="rounded-2xl bg-red-50 p-4 text-center text-xs font-semibold text-red-800">Preparing the winner reveal…</p>}
         {!finaleAnimating && isPairRound && (
