@@ -8,7 +8,7 @@ import PageContainer from "@/components/PageContainer";
 import { getPlayers } from "@/lib/players";
 import { buildRoundPairStandings, type RoundPairStanding } from "@/lib/roundPairStandings";
 import FinaleReveal from "@/components/FinaleReveal";
-import { buildFinaleAwards, formatFinaleDates, type CeremonyAward } from "@/lib/finale-awards";
+import { buildFinaleAwards, buildFinaleStats, formatFinaleDates, type CeremonyAward, type FinaleStat } from "@/lib/finale-awards";
 import { finaleFreezeAfter, finaleHideHoles, finalRoundNumber, isFinaleLocked, visibleFinaleScores } from "@/lib/finale";
 import { useActiveTournament } from "../hooks/useActiveTournament";
 import {
@@ -1170,6 +1170,7 @@ EVENT_SLUG = tournament?.slug ?? "";
   const [pairIcons, setPairIcons] = useState<Record<string,string[]>>({});
   const [finaleDataKey, setFinaleDataKey] = useState("");
   const [finaleAwards, setFinaleAwards] = useState<CeremonyAward[]>([]);
+  const [finaleStats, setFinaleStats] = useState<FinaleStat[]>([]);
   const [revealCompleteKey, setRevealCompleteKey] = useState("");
   const [standingsView, setStandingsView] = useState<{ key: string; view: "pairs" | "overall" } | null>(null);
   const [moments, setMoments] = useState<LiveMomentRow[]>([]);
@@ -1685,18 +1686,19 @@ if (tournament.finale_revealed_at) {
     for (const pair of buildRoundPairStandings(round,scrambleScores,players)) ceremonyPairs.set(pair.key,pair.label);
   }
   const shots = [
-    ...stablefordScores.map((row:any) => {
+    ...stablefordScores.filter((row:any)=>{const r=tournamentSetup.rounds.find((r:any)=>getRoundNumber(r)===Number(row.round_number));return r && !["scramblePairs","scramble"].includes(r.format);}).map((row:any) => {
       const round = tournamentSetup.rounds.find((r:any) => getRoundNumber(r) === Number(row.round_number));
-      return {name: String(players.find((p:any) => Number(p.id) === Number(row.player_id))?.name ?? ""), round:Number(row.round_number),hole:Number(row.hole_number),gross:Number(row.gross_score ?? 0),par:getHolePar(round,Number(row.hole_number))};
+      return {key:`player:${row.round_number}:${row.player_id}:${row.hole_number}`,name: String(players.find((p:any) => Number(p.id) === Number(row.player_id))?.name ?? ""), round:Number(row.round_number),hole:Number(row.hole_number),gross:Number(row.gross_score ?? 0),par:getHolePar(round,Number(row.hole_number))};
     }),
-    ...scrambleScores.map((row:any) => {
+    ...scrambleScores.filter((row:any)=>{const r=tournamentSetup.rounds.find((r:any)=>getRoundNumber(r)===Number(row.round_number));return r && ["scramblePairs","scramble"].includes(r.format);}).map((row:any) => {
       const info = getPairInfoForScrambleScore(row,tournamentSetup,players);
       const label = ceremonyPairs.get(`${row.round_number}-${row.group_number}-${row.pair_number}`);
-      return {name:label ?? info.pairNames,round:Number(row.round_number),hole:Number(row.hole_number),gross:Number(row.gross_score ?? 0),par:getHolePar(info.round,Number(row.hole_number))};
+      return {key:`pair:${row.round_number}:${row.group_number}:${row.pair_number}:${row.hole_number}`,name:label ?? info.pairNames,round:Number(row.round_number),hole:Number(row.hole_number),gross:Number(row.gross_score ?? 0),par:getHolePar(info.round,Number(row.hole_number))};
     }),
   ];
   setFinaleAwards(buildFinaleAwards(bonusWinners,shots,candidates,tournamentSetup.rounds.length));
-} else setFinaleAwards([]);
+  setFinaleStats(buildFinaleStats(shots));
+} else {setFinaleAwards([]);setFinaleStats([]);}
 setFinaleDataKey(`${eventSlug}:${tournament.finale_revealed_at ?? ""}`);
     setLastUpdatedAt(
       new Date().toLocaleTimeString("en-GB", {
@@ -1737,6 +1739,7 @@ saveStoredPairStandings(
     setExpandedRow(null);
     setFinaleDataKey("");
     setFinaleAwards([]);
+    setFinaleStats([]);
     setMoments([]);
 setLastUpdatedAt("");
 setCurrentRound(null);
@@ -1867,7 +1870,7 @@ useEffect(() => {
           </section>
         )}
         {finaleReady && (
-          <FinaleReveal key={revealKey} eventName={tournament?.name ?? "Swift Tees"} entries={finaleEntries} awards={finaleAwards} eventDate={formatFinaleDates((tournament?.rounds ?? []).map((round:any)=>round.date))} category={pairFinale ? "Scramble pairs · Final standings" : "Overall tournament · Final standings"} teamEntries={pairFinale ? [] : teamStandings.map((team) => ({name:team.team,points:team.points}))} onComplete={completeReveal} onReplay={replayReveal} />
+          <FinaleReveal key={revealKey} eventName={tournament?.name ?? "Swift Tees"} entries={finaleEntries} standingsEntries={pairFinale ? roundPairStandings.map(pair=>({name:pair.label,points:pair.points})) : leaderboard.map(player=>({name:player.name,points:player.points}))} awards={finaleAwards} stats={finaleStats} eventDate={formatFinaleDates((tournament?.rounds ?? []).map((round:any)=>round.date))} category={pairFinale ? "Scramble pairs · Final standings" : "Overall tournament · Final standings"} teamEntries={pairFinale ? [] : teamStandings.map((team) => ({name:team.team,points:team.points}))} onComplete={completeReveal} onReplay={replayReveal} />
         )}
         {finaleAnimating && !finaleReady && <p className="rounded-2xl bg-red-50 p-4 text-center text-xs font-semibold text-red-800">Preparing the winner reveal…</p>}
         {!finaleAnimating && isPairRound && (

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { finalePodium, type FinaleEntry } from "@/lib/finale";
-import type { CeremonyAward } from "@/lib/finale-awards";
+import type { CeremonyAward, FinaleStat } from "@/lib/finale-awards";
 
 type Presentation = CeremonyAward[];
 type Frame = { kind:"countdown"; count:number; duration:number } | { kind:"teaser"|"winner"; award:CeremonyAward; duration:number } | {kind:"summary";duration:0};
@@ -47,72 +47,130 @@ function wrapText(ctx:CanvasRenderingContext2D,text:string,maxWidth:number) {
   return lines;
 }
 
-async function createWinnersGraphic(eventName:string, eventDate:string, category:string, presentation:Presentation):Promise<Blob|null> {
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  const ctx:CanvasRenderingContext2D = context;
-  const width = 1080;
-  const champion = presentation.find(a=>a.id==="place-1");
-  const others = [...presentation.filter(a=>a.id==="place-2"),...presentation.filter(a=>a.id==="place-3"),...presentation.filter(a=>!a.id.startsWith("place-"))];
-  const gold = "#f4d785", muted="#c4d9c5", white="#ffffff";
-  ctx.font="bold 52px Arial";
-  const titleLines=wrapText(ctx,eventName,920);
-  ctx.font="bold 66px Arial";
-  const championLines=wrapText(ctx,champion?.winner ?? "No results",900);
-  const layouts=others.map(award=>{
-    ctx.font="bold 36px Arial";
-    const names=wrapText(ctx,award.winner,850);
-    ctx.font="27px Arial";
-    const details=wrapText(ctx,award.detail,850);
-    return {award,names,details,height:76+names.length*45+details.length*34};
+function rankedEntries(entries:FinaleEntry[]) {
+  const sorted=[...entries].sort((a,b)=>b.points-a.points);
+  return sorted.map(entry=>{
+    const rank=sorted.findIndex(other=>other.points===entry.points)+1;
+    const tied=sorted.filter(other=>other.points===entry.points).length>1;
+    return {...entry,rank,position:tied?"T"+rank:String(rank)};
   });
+}
+
+async function createWinnersGraphic(eventName:string,eventDate:string,category:string,presentation:Presentation,entries:FinaleEntry[],stats:FinaleStat[]):Promise<Blob|null> {
+  const canvas=document.createElement("canvas");
+  const context=canvas.getContext("2d");
+  if(!context)return null;
+  const ctx:CanvasRenderingContext2D=context;
+  const width=1080;
+  const gold="#f4d785",muted="#c4d9c5",white="#ffffff";
+  const champion=presentation.find(a=>a.id==="place-1");
+  const awards=presentation.filter(a=>!a.id.startsWith("place-"));
+  ctx.font="bold 47px Arial";
+  const titleLines=wrapText(ctx,eventName,920);
+  ctx.font="bold 48px Arial";
+  const championLines=wrapText(ctx,champion?.winner??"No results",880);
+  const rows=rankedEntries(entries).map(row=>{
+    ctx.font="bold 32px Arial";
+    const names=wrapText(ctx,row.name,695);
+    return {row,names,height:Math.max(55,18+names.length*36)};
+  });
+  const awardRows=awards.map(award=>{
+    ctx.font="bold 31px Arial";
+    const names=wrapText(ctx,award.winner,575);
+    ctx.font="26px Arial";
+    const details=wrapText(ctx,award.detail,575);
+    return {award,names,details,height:Math.max(62,15+names.length*35+details.length*29)};
+  });
+  const statColumns=stats.length>4?4:Math.max(1,stats.length);
+  const statRows=Math.ceil(stats.length/statColumns);
+  const headerHeight=138+titleLines.length*53+(eventDate?38:0);
+  const championHeight=95+championLines.length*53;
+  const tableHeight=rows.length?92+rows.reduce((sum,r)=>sum+r.height,0):0;
+  const awardsHeight=awardRows.length?57+awardRows.reduce((sum,r)=>sum+r.height,0):0;
+  const statsHeight=stats.length?57+statRows*80:0;
   canvas.width=width;
-  canvas.height=455+(eventDate?44:0)+titleLines.length*61+championLines.length*80+layouts.reduce((sum,r)=>sum+r.height+16,0)+145;
+  canvas.height=headerHeight+championHeight+tableHeight+awardsHeight+statsHeight+105;
   const height=canvas.height;
   const gradient=ctx.createLinearGradient(0,0,width,height);
   gradient.addColorStop(0,"#224b35");gradient.addColorStop(.5,"#0a2d22");gradient.addColorStop(1,"#071f18");
   ctx.fillStyle=gradient;ctx.fillRect(0,0,width,height);
-  ctx.strokeStyle="#bfa35e";ctx.lineWidth=3;ctx.strokeRect(27,27,width-54,height-54);
-  ctx.strokeStyle="#bfa35e66";ctx.lineWidth=1;ctx.strokeRect(41,41,width-82,height-82);
+  ctx.strokeStyle="#bfa35e";ctx.lineWidth=3;ctx.strokeRect(24,24,width-48,height-48);
   ctx.textAlign="center";
   function draw(text:string,y:number,font:string,color:string,x=width/2){ctx.font=font;ctx.fillStyle=color;ctx.fillText(text,x,y);}
-  draw("S W I F T   T E E S",100,"bold 29px Arial",gold);
-  let y=167;
-  for(const line of titleLines){draw(line,y,"bold 52px Arial",white);y+=61;}
-  if(eventDate){draw(eventDate,y,"bold 31px Arial",gold);y+=44;}
-  draw(category,y,"29px Arial",muted);y+=50;
-  ctx.strokeStyle="#bfa35e";ctx.beginPath();ctx.moveTo(100,y);ctx.lineTo(980,y);ctx.stroke();y+=57;
-  draw(champion?.icon ?? "🏆",y,"60px Arial",gold);y+=45;
-  draw((champion?.title??"Final results").toUpperCase(),y,"bold 27px Arial",gold);y+=78;
-  for(const name of championLines){draw(name,y,"bold 66px Arial",white);y+=80;}
-  if(champion){draw(champion.detail,y-15,"bold 42px Arial",gold);y+=22;}
-  y+=25;
-  for(const {award,names,details,height:rowHeight} of layouts){
-    ctx.fillStyle="#ffffff0c";ctx.fillRect(75,y-12,930,rowHeight);
-    ctx.textAlign="left";
-    draw(award.icon+"  "+award.title.toUpperCase(),y+31,"bold 25px Arial",gold,100);
-    let lineY=y+74;
-    for(const name of names){draw(name,lineY,"bold 36px Arial",white,100);lineY+=45;}
-    for(const detail of details){draw(detail,lineY-4,"27px Arial",muted,100);lineY+=34;}
-    y+=rowHeight+16;
+  draw("S W I F T   T E E S",69,"bold 26px Arial",gold);
+  let y=120;
+  for(const line of titleLines){draw(line,y,"bold 47px Arial",white);y+=53;}
+  if(eventDate){draw(eventDate,y-3,"bold 29px Arial",gold);y+=38;}
+  draw(category,y-4,"27px Arial",muted);
+  y=headerHeight;
+  ctx.fillStyle="#ffffff0d";ctx.fillRect(65,y,950,championHeight-10);
+  draw("🏆  "+(champion?.title??"Final results").toUpperCase(),y+34,"bold 25px Arial",gold);
+  let nameY=y+86;
+  for(const line of championLines){draw(line,nameY,"bold 48px Arial",white);nameY+=53;}
+  if(champion)draw(champion.detail,nameY-11,"bold 34px Arial",gold);
+  y+=championHeight;
+  ctx.textAlign="left";
+  if(rows.length){
+    draw("FINAL POINTS TABLE",y+32,"bold 27px Arial",gold,75);
+    y+=48;
+    ctx.fillStyle="#ffffff12";ctx.fillRect(65,y,950,38);
+    draw("#",y+27,"bold 23px Arial",muted,88);
+    draw(category.startsWith("Scramble")?"PAIR":"PLAYER",y+27,"bold 23px Arial",muted,170);
+    ctx.textAlign="right";draw("PTS",y+27,"bold 23px Arial",muted,988);ctx.textAlign="left";
+    y+=38;
+    rows.forEach(({row,names,height:rh},index)=>{
+      ctx.fillStyle=row.rank===1?"#f4d7851f":index%2===0?"#ffffff07":"#ffffff0e";ctx.fillRect(65,y,950,rh);
+      draw(row.position,y+36,"bold 29px Arial",gold,88);
+      names.forEach((name,i)=>draw(name,y+36+i*36,"bold 32px Arial",white,170));
+      ctx.textAlign="right";draw(String(row.points),y+36,"bold 34px Arial",row.rank===1?gold:white,988);ctx.textAlign="left";
+      y+=rh;
+    });
+    y+=6;
+  }
+  if(awardRows.length){
+    draw("ON THE DAY",y+32,"bold 27px Arial",gold,75);y+=50;
+    for(const {award,names,details,height:rh} of awardRows){
+      ctx.fillStyle="#ffffff0a";ctx.fillRect(65,y,950,rh-3);
+      draw(award.icon+" "+award.title,y+32,"bold 25px Arial",gold,84);
+      let lineY=y+33;
+      for(const name of names){draw(name,lineY,"bold 31px Arial",white,410);lineY+=35;}
+      for(const detail of details){draw(detail,lineY-4,"26px Arial",muted,410);lineY+=29;}
+      y+=rh;
+    }
+    y+=7;
+  }
+  if(stats.length){
+    draw("EVENT HIGHLIGHTS",y+32,"bold 27px Arial",gold,75);y+=50;
+    const cellWidth=950/statColumns;
+    ctx.textAlign="center";
+    stats.forEach((stat,i)=>{
+      const x=65+(i%statColumns)*cellWidth;
+      const cellY=y+Math.floor(i/statColumns)*80;
+      ctx.fillStyle="#ffffff0b";ctx.fillRect(x+2,cellY+2,cellWidth-4,76);
+      draw(String(stat.count),cellY+36,"bold 36px Arial",gold,x+cellWidth/2);
+      draw(stat.label,cellY+63,"23px Arial",muted,x+cellWidth/2);
+    });
   }
   ctx.textAlign="center";
-  draw("FINAL RESULTS  ·  SWIFTTEES.CO.UK",height-62,"bold 24px Arial",gold);
+  draw("FINAL RESULTS  ·  SWIFTTEES.CO.UK",height-47,"bold 23px Arial",gold);
   return new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
 }
 
-export default function FinaleReveal({eventName, eventDate="", entries, awards=[], category, teamEntries, onComplete, onReplay}: {
+export default function FinaleReveal({eventName, eventDate="", entries, standingsEntries, awards=[], stats=[], category, teamEntries, onComplete, onReplay}: {
   eventName:string;
   eventDate?:string;
   entries:FinaleEntry[];
+  standingsEntries?:FinaleEntry[];
   awards?:CeremonyAward[];
+  stats?:FinaleStat[];
   category:string;
   teamEntries?:FinaleEntry[];
   onComplete:()=>void;
   onReplay:()=>void;
 }) {
   const [presentation,setPresentation]=useState<Presentation>(()=>makePresentation(awards,entries,teamEntries??[]));
+  const [finalEntries,setFinalEntries]=useState<FinaleEntry[]>(()=>[...(standingsEntries??entries)]);
+  const [finalStats,setFinalStats]=useState<FinaleStat[]>(()=>[...stats]);
   const [frameIndex,setFrameIndex]=useState(0);
   const [graphic,setGraphic]=useState<Blob|null>(null);
   const [shareMessage,setShareMessage]=useState("");
@@ -138,12 +196,12 @@ export default function FinaleReveal({eventName, eventDate="", entries, awards=[
   useEffect(()=>{
     if(!finished)return;
     let active=true;
-    createWinnersGraphic(eventName,eventDate,category,presentation).then(blob=>{if(active)setGraphic(blob);}).catch(()=>{if(active)setShareMessage("Could not create graphic. Please replay and try again.");});
+    createWinnersGraphic(eventName,eventDate,category,presentation,finalEntries,finalStats).then(blob=>{if(active)setGraphic(blob);}).catch(()=>{if(active)setShareMessage("Could not create graphic. Please replay and try again.");});
     return ()=>{active=false;};
-  },[finished,eventName,eventDate,category,presentation]);
+  },[finished,eventName,eventDate,category,presentation,finalEntries,finalStats]);
 
   function replay(){
-    onReplay();setPresentation(makePresentation(awards,entries,teamEntries??[]));setGraphic(null);setShareMessage("");setFrameIndex(0);
+    onReplay();setPresentation(makePresentation(awards,entries,teamEntries??[]));setFinalEntries([...(standingsEntries??entries)]);setFinalStats([...stats]);setGraphic(null);setShareMessage("");setFrameIndex(0);
   }
   function saveGraphic(){
     if(!graphic)return;
@@ -207,20 +265,28 @@ export default function FinaleReveal({eventName, eventDate="", entries, awards=[
           </div>
         </div>}
         {finished && <div className="finale-rise space-y-2">
-          {champion && <div className="rounded-2xl border border-[#f4d785] bg-gradient-to-b from-[#31533a] to-[#102f25] px-4 py-5">
-            <div className="text-6xl">🏆</div>
-            <p className="mt-2 text-xs font-black uppercase tracking-widest text-[#f4d785]">{champion.title}</p>
-            <h3 className="mt-2 break-words text-3xl font-black">{champion.winner}</h3>
-            <p className="mt-2 text-3xl font-black text-[#f4d785]">{champion.detail}</p>
+          {champion && <div className="rounded-xl border border-[#f4d785] bg-gradient-to-b from-[#31533a] to-[#102f25] px-3 py-3">
+            <p className="text-[10px] font-black uppercase tracking-wider text-[#f4d785]">🏆 {champion.title}</p>
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5"><h3 className="break-words text-xl font-black">{champion.winner}</h3><p className="text-lg font-black text-[#f4d785]">{champion.detail}</p></div>
           </div>}
           {!champion && <p className="py-3 text-sm text-emerald-100">No eligible podium results.</p>}
-          <div className="grid gap-2 sm:grid-cols-2">
-            {[...presentation.filter(a=>a.id==="place-2"),...presentation.filter(a=>a.id==="place-3"),...presentation.filter(a=>!a.id.startsWith("place-"))].map(award=><div key={award.id} className="flex items-start gap-2 rounded-xl border border-white/15 bg-white/5 p-3 text-left">
-              <span className="text-xl">{award.icon}</span>
-              <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-wide text-[#e8cc88]">{award.title}</p>
-              <p className="mt-1 break-words text-sm font-black">{award.winner}</p><p className="mt-0.5 break-words text-[11px] text-emerald-100/80">{award.detail}</p></div>
+          {finalEntries.length>0 && <div className="overflow-hidden rounded-xl border border-white/15 bg-white/5 text-left">
+            <h3 className="border-b border-white/10 px-3 py-2 text-xs font-black uppercase tracking-wide text-[#f4d785]">Final points table</h3>
+            <table className="w-full table-fixed text-xs"><thead className="bg-white/5 text-emerald-100/70"><tr><th className="w-10 py-1.5 text-center">#</th><th className="py-1.5 text-left">{category.startsWith("Scramble")?"Pair":"Player"}</th><th className="w-12 py-1.5 pr-3 text-right">Pts</th></tr></thead><tbody>
+              {rankedEntries(finalEntries).map((row,i)=><tr key={i} className={`border-t border-white/10 ${row.rank===1?"bg-[#f4d785]/10":""}`}><td className="py-1.5 text-center font-bold text-[#f4d785]">{row.position}</td><td className="break-words py-1.5 pr-1 font-semibold">{row.name}</td><td className="py-1.5 pr-3 text-right font-black tabular-nums">{row.points}</td></tr>)}
+            </tbody></table>
+          </div>}
+          {presentation.some(a=>!a.id.startsWith("place-")) && <div className="divide-y divide-white/10 overflow-hidden rounded-xl border border-white/15 bg-white/5 text-left">
+            <h3 className="px-3 py-2 text-xs font-black uppercase tracking-wide text-[#f4d785]">On the day</h3>
+            {presentation.filter(a=>!a.id.startsWith("place-")).map(award=><div key={award.id} className="flex items-center gap-2 px-3 py-2">
+              <span className="shrink-0 text-lg">{award.icon}</span>
+              <div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase text-[#e8cc88]">{award.title}</p><p className="break-words text-xs font-black">{award.winner} <span className="font-medium text-emerald-100/80">· {award.detail}</span></p></div>
             </div>)}
-          </div>
+          </div>}
+          {finalStats.length>0 && <div className="rounded-xl border border-white/15 bg-white/5 p-2">
+            <h3 className="mb-1.5 text-left text-xs font-black uppercase tracking-wide text-[#f4d785]">Event highlights</h3>
+            <div className="grid grid-cols-3 gap-1 sm:grid-cols-4">{finalStats.map(stat=><div key={stat.label} className="rounded-lg bg-white/5 px-1 py-1.5"><p className="text-lg font-black leading-none text-[#f4d785]">{stat.icon && <span className="mr-1 text-xs">{stat.icon}</span>}{stat.count}</p><p className="mt-0.5 text-[10px] font-semibold text-emerald-100/80">{stat.label}</p></div>)}</div>
+          </div>}
           <div className="mt-4 grid gap-2">
             <button type="button" disabled={!graphic} onClick={shareGraphic} className="rounded-xl bg-[#f4d785] px-4 py-3 text-sm font-black text-green-950 disabled:opacity-50">Share winners graphic</button>
             <div className="grid grid-cols-2 gap-2"><button type="button" disabled={!graphic} onClick={saveGraphic} className="rounded-xl border border-white/25 px-3 py-2.5 text-xs font-bold disabled:opacity-50">Save graphic</button><button type="button" onClick={replay} className="rounded-xl border border-white/25 px-3 py-2.5 text-xs font-bold">Replay ceremony</button></div>

@@ -6,7 +6,7 @@ export type CeremonyAward = {
   detail: string;
 };
 
-type Shot = { name: string; round: number; hole: number; gross: number; par: number };
+type Shot = { key?:string; name: string; round: number; hole: number; gross: number; par: number };
 type RoundCard = { number: number; holes: {hole:number; gross:number|null; points:number|null; bonus:number}[] };
 type Candidate = { name:string; points:number; cards:RoundCard[] };
 
@@ -90,4 +90,31 @@ export function comebackAward(candidates: Candidate[], expectedRounds: number): 
 
 export function buildFinaleAwards(bonuses: any[], shots: Shot[], candidates: Candidate[], expectedRounds: number): CeremonyAward[] {
   return [competitionAward(bonuses,"nearest"),competitionAward(bonuses,"longest"),bestHoleAward(shots),comebackAward(candidates,expectedRounds)].filter((a): a is CeremonyAward => a !== null);
+}
+
+export type FinaleStat = {label:string;count:number;icon:string};
+export function buildFinaleStats(shots:Shot[]):FinaleStat[] {
+  const unique=new Map<string,Shot>();
+  for(const shot of shots) unique.set(shot.key??shot.name+":"+shot.round+":"+shot.hole,shot);
+  const counts={aces:0,albatross:0,eagles:0,birdies:0,pars:0,bogeys:0,double:0};
+  for(const shot of unique.values()){
+    if(!Number.isFinite(shot.gross)||!Number.isFinite(shot.par)||shot.gross<=0||shot.par<=0)continue;
+    const relative=shot.gross-shot.par;
+    if(shot.gross===1)counts.aces++;
+    else if(relative<=-3)counts.albatross++;
+    else if(relative===-2)counts.eagles++;
+    else if(relative===-1)counts.birdies++;
+    else if(relative===0)counts.pars++;
+    else if(relative===1)counts.bogeys++;
+    else counts.double++;
+  }
+  return [
+    {label:"Aces",count:counts.aces,icon:"⛳"},
+    {label:"Albatrosses",count:counts.albatross,icon:"✨"},
+    {label:"Eagles",count:counts.eagles,icon:"🦅"},
+    {label:"Birdies",count:counts.birdies,icon:"🐦"},
+    {label:"Pars",count:counts.pars,icon:"✓"},
+    {label:"Bogeys",count:counts.bogeys,icon:""},
+    {label:"Double+",count:counts.double,icon:""},
+  ].filter(stat=>stat.count>0);
 }
