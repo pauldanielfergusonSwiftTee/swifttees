@@ -105,7 +105,7 @@ export default function GpsShotTracker({eventSlug, round, hole, course, players,
     try{
       if(eventSlug){
         const {created_at: _date,...payload}=entry;
-        const {error:err}=await supabase.from("gps_shot_measurements").insert({...payload,event_slug});
+        const {error:err}=await supabase.from("gps_shot_measurements").insert({...payload,event_slug:eventSlug});
         if(err)throw err;
       }else{
         const old=JSON.parse(localStorage.getItem(storage)??"[]");
