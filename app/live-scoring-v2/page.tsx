@@ -22,6 +22,7 @@ import {
 } from "@/lib/offlineScoreQueue";
 import { calculateStablefordPoints } from "@/lib/stableford";
 import { supabase } from "@/lib/supabase";
+import GpsShotTracker from "@/components/GpsShotTracker";
 import { useActiveTournament } from "../hooks/useActiveTournament";
 function teamDot(team: string) {
   if (team === "Blue") return "bg-blue-500";
@@ -1635,6 +1636,20 @@ export default function LiveScoringPage() {
               </select>
             </div>
           )}
+          <details key={`gps-${EVENT_SLUG}-${roundId}-${selectedGroupId}-${hole}`} className="mx-2.5 mb-2 rounded-xl bg-white/10 p-2 text-white">
+            <summary className="cursor-pointer rounded-lg px-2 py-2 text-sm font-black">📍 GPS shot tracker · Hole {hole}</summary>
+            <div className="mt-2">
+              <GpsShotTracker
+                eventSlug={EVENT_SLUG}
+                round={Number(currentRound.roundNumber ?? currentRound.id)}
+                hole={hole}
+                course={String(currentRound.courseName ?? currentRound.course ?? "")}
+                players={(selectedGroup.players ?? []).filter((p: any) => Number.isInteger(Number(p.player_id)) && Number(p.player_id)>0 && p.name).map((p: any) => ({id: String(p.player_id), name: String(p.name)}))}
+                bonusKind={bonusHole ? (/longest/i.test(getBonusType(bonusHole)) ? "drive" : /nearest|closest|ctp/i.test(getBonusType(bonusHole)) ? "ctp" : undefined) : undefined}
+                onPickWinner={setBonusWinner}
+              />
+            </div>
+          </details>
           {/* ======================================================
               PLAYERS
           ====================================================== */}
