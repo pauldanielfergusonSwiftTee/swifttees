@@ -5,6 +5,12 @@ import PageHeader from "@/components/PageHeader";
 
 const moreLinks = [
   {
+    title: "GPS Shot Tracker",
+    description: "Record longest drives and nearest-pin shots on any course.",
+    href: "/shot-tracker",
+    icon: "📍",
+  },
+  {
     title: "Overall Leaderboard",
     description: "Full standings and detailed results.",
     href: "/overall-leaderboard",
