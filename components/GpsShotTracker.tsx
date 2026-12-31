@@ -101,7 +101,7 @@ export default function GpsShotTracker({eventSlug, round, hole, course, players,
   async function save(){
     if(!legal||!selected||saveLock.current||busy)return;
     saveLock.current=true;setSaving(true);setError("");setMessage("");
-    const entry={id:crypto.randomUUID(),player_id:eventSlug?Number(selected.id):selected.id,player_name:selected.name,round_number:round,hole_number:hole,kind,distance_m:Math.round(measurement*1000)/1000,method,uncertainty_m:uncertainty===null?null:Math.round(uncertainty*100)/100,created_at:new Date().toISOString()};
+    const entry: Shot={id:crypto.randomUUID(),player_id:eventSlug?Number(selected.id):selected.id,player_name:selected.name,round_number:round,hole_number:hole,kind,distance_m:Math.round(measurement*1000)/1000,method,uncertainty_m:uncertainty===null?null:Math.round(uncertainty*100)/100,created_at:new Date().toISOString()};
     try{
       if(eventSlug){
         const {created_at: _date,...payload}=entry;
@@ -118,7 +118,7 @@ export default function GpsShotTracker({eventSlug, round, hole, course, players,
     finally{saveLock.current=false;if(alive.current)setSaving(false);}
   }
   const relevant=latestShots(rows).filter(r=>r.round_number===round&&r.hole_number===hole&&r.kind===kind).sort((a,b)=>kind==="drive"?Number(b.distance_m)-Number(a.distance_m):Number(a.distance_m)-Number(b.distance_m));
-  const best=latestShots(rows).filter(r=>r.kind==="drive"&&String(r.player_id)===player).reduce((m,r)=>Math.max(m,Number(r.distance_m)),0);
+  const best=latestShots(rows).filter(r=>r.kind==="drive"&&String(r.player_id)===player).reduce<number>((m,r)=>Math.max(m,Number(r.distance_m)),0);
   const winner=relevant[0];
   const uncertain=kind==="ctp" && relevant.some(r=>r.method==="gps");
   return (
@@ -144,7 +144,7 @@ export default function GpsShotTracker({eventSlug, round, hole, course, players,
         {loading?<p className="p-3 text-xs text-slate-500">Loading measurements…</p>:relevant.length===0?<p className="p-3 text-xs text-slate-500">No shots recorded yet.</p>:relevant.map((r,i)=><div key={r.id} className={"flex items-center gap-2 border-t border-slate-100 px-3 py-2 "+(i===0?"bg-emerald-50":"")}><span className="w-5 text-xs font-bold text-slate-500">{i+1}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{r.player_name}</p><p className="text-[10px] text-slate-500">{r.method==="manual"?"Manual":"GPS estimate ±"+Math.ceil(Number(r.uncertainty_m))+" m"}</p></div><strong className="text-sm text-emerald-950">{formatDistance(r.distance_m,kind)}</strong></div>)}
       </div>
       {best>0&&<p className="text-xs text-slate-600">{selected?.name} · Best saved drive {eventSlug?"this event":"this practice session"}: <strong>{formatDistance(best,"drive")}</strong></p>}
-      {winner&&bonusKind===kind&&onPickWinner&&<div className="rounded-xl bg-amber-50 p-2"><p className="text-xs text-amber-900">{uncertain?"Check close GPS results manually. ":""}Confirm after all groups have finished; the selection is applied when you save the scorecard.</p><button type="button" className={button+" mt-2 w-full"} disabled={busy||saving} onClick={()=>{if(window.confirm("Select "+winner.player_name+" as the bonus winner? Save the scorecard to confirm the award.")){onPickWinner(String(winner.player_id));setMessage("Winner selected. Save the hole to award the bonus.");}}}>Select {winner.player_name} as bonus winner</button></div>}
+      {winner&&bonusKind===kind&&onPickWinner&&<div className="rounded-xl bg-amber-50 p-2"><p className="text-xs text-amber-900">{uncertain?"Check close GPS results manually. ":""}Confirm after all groups have finished; the selection is applied when you save the scorecard.</p><button type="button" className={button+" mt-2 w-full"} disabled={busy||saving} onClick={()=>{if(window.confirm("Select "+winner.player_name+" as the bonus winner? Save the scorecard to confirm the award.")){onPickWinner?.(String(winner.player_id));setMessage("Winner selected. Save the hole to award the bonus.");}}}>Select {winner.player_name} as bonus winner</button></div>}
       <p className="text-[10px] leading-4 text-slate-500">Straight-line distance; not slope adjusted. Mark only when stationary. GPS coordinates stay on this device. Re-saving replaces the displayed result for that player and hole.</p>
     </div>
   );
