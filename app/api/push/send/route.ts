@@ -40,6 +40,10 @@ export async function POST(request: Request) {
       category: "admin",
     });
 
+    if (result.paused) {
+      return NextResponse.json({ success: false, paused: true, sent: 0, failed: 0, error: "Notifications are paused for testing." }, { status: 409 });
+    }
+
     return NextResponse.json({
       success: true,
       sent: result.sent,
