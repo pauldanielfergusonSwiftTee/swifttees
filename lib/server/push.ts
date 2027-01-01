@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
 import { sendApnsNotification } from "@/lib/server/apns";
+import { getNotificationsPaused } from "@/lib/server/notification-settings";
 
 export type PushCategory = "live" | "results" | "admin";
 
@@ -103,6 +104,15 @@ function shouldReceive(
 }
 
 export async function sendPushToAll(input: SendPushInput) {
+  if (await getNotificationsPaused()) {
+    return {
+      paused: true,
+      sent: 0, failed: 0, skipped: 0, total: 0,
+      web: { sent: 0, failed: 0, skipped: 0, total: 0 },
+      native: { sent: 0, failed: 0, total: 0 },
+    };
+  }
+
   configureWebPush();
 
   const supabase = getAdminSupabase();
@@ -201,10 +211,10 @@ export async function sendPushToAll(input: SendPushInput) {
         );
 
         webSent += 1;
-      } catch (error: any) {
+      } catch (error: unknown) {
         webFailed += 1;
 
-        const statusCode = Number(error?.statusCode ?? 0) || 0;
+        const statusCode = Number(error && typeof error === "object" && "statusCode" in error ? error.statusCode : 0) || 0;
 
         if (statusCode === 404 || statusCode === 410) {
           const { error: disableError } = await supabase
@@ -278,6 +288,7 @@ export async function sendPushToAll(input: SendPushInput) {
   );
 
   return {
+    paused: false,
     sent: webSent + nativeSent,
     failed: webFailed + nativeFailed,
     skipped: webSkipped,

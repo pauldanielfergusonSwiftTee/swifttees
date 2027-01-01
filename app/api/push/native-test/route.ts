@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { sendApnsNotification } from "@/lib/server/apns";
+import { getNotificationsPaused } from "@/lib/server/notification-settings";
 
 export async function POST() {
   try {
+    if (await getNotificationsPaused()) {
+      return NextResponse.json({ success: false, paused: true, sent: 0, failed: 0, error: "Notifications are paused for testing." }, { status: 409 });
+    }
+
     const supabaseUrl =
       process.env.NEXT_PUBLIC_SUPABASE_URL;
 

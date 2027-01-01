@@ -12,8 +12,8 @@ const adminLinks = [
     icon: "⛳",
   },
   {
-    title: "Send Notifications",
-    description: "Create and send manual Swift Tees push notifications.",
+    title: "Notifications",
+    description: "Pause notifications for testing or send manual Swift Tees updates.",
     href: "/admin/notifications",
     icon: "📣",
   },
