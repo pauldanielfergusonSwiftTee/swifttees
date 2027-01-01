@@ -46,7 +46,8 @@ public class SwiftTeesLiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
                 thirdName: thirdName,
                 thirdPoints: thirdPoints,
                 progress: progress,
-                status: status
+                status: status,
+                userInitiated: call.getBool("userInitiated") ?? false
             )
 
             call.resolve()
